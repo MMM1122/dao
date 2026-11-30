@@ -1,0 +1,35 @@
+{
+  "_note": "All configurations are fictional and belong to no real person. Use them to reproduce screenshots and test results.",
+  "iching": {
+    "start": { "value": 63, "kingWen": 1, "name": "乾" },
+    "changingLines": [1],
+    "expectedTransformed": { "value": 62, "kingWen": 44, "name": "姤", "binary": "111110" },
+    "pathTarget": { "value": 0, "kingWen": 2, "name": "坤", "expectedPathLength": 6 }
+  },
+  "wuxing": {
+    "preset": "inhibit",
+    "x0": [0.7, 0.2, 0.6, 0.3, 0.5],
+    "params": { "growth": 0.35, "reinforcement": 0.5, "inhibition": 2.6, "decay": 0.1, "dt": 0.05 },
+    "observation": "no fixed point reached — sustained oscillation in this model"
+  },
+  "ziwei": {
+    "demo": {
+      "calendar": "solar", "date": "1990-06-15", "timeIndex": 6, "gender": "female",
+      "isLeapMonth": false, "fixLeap": true,
+      "conventions": { "yearDivide": "normal", "horoscopeDivide": "normal", "ageDivide": "normal", "dayDivide": "forward", "algorithm": "default" },
+      "expected": { "fiveElementsClass": "火六局", "lifePalace": "子 · 武曲 天府", "birthMutagens": ["太阳禄", "武曲权", "太阴科", "天同忌"] }
+    },
+    "lunarLeap": { "calendar": "lunar", "date": "2023-02-10", "isLeapMonth": true, "timeIndex": 3, "gender": "male", "expectedSolar": "2023-3-31" },
+    "lateZi": { "calendar": "solar", "date": "2000-01-01", "timeIndex": 12, "note": "day pillar differs between dayDivide=forward and current" }
+  },
+  "runtime": { "chart": "ziwei.demo", "compare": ["2026-06-15", "2027-06-15"] },
+  "agency": {
+    "seed": 20261130, "steps": 40,
+    "env": { "opportunity": 0.6, "support": 0.5, "volatility": 0.4, "constraints": 0.2, "shockRate": 0.08, "shockSize": 12 },
+    "counterfactual": { "strategy": "optimizer", "fromStep": 10, "mode": "onward", "alternative": "stability" },
+    "monteCarlo": { "runs": 300 }
+  },
+  "cognition": {
+    "performative": { "q": 0.1, "baseEffort": 0.5, "threshold": 0.5, "steepness": 10, "sensitivity": 0.3, "discouraging": "self-fulfilling", "motivating": "self-defeating" }
+  }
+}

@@ -1,0 +1,86 @@
+import type { Bilingual } from "@/lib/i18n";
+
+export interface LabInfo {
+  id: "iching" | "wuxing" | "ziwei" | "runtime" | "agency" | "cognition";
+  href: string;
+  glyph: string;
+  name: Bilingual;
+  short: Bilingual;
+  layer: Bilingual;
+  blurb: Bilingual;
+}
+
+export const LABS: LabInfo[] = [
+  {
+    id: "iching",
+    href: "/lab/iching",
+    glyph: "䷀",
+    name: { zh: "易 · 状态引擎", en: "Yi Engine" },
+    short: { zh: "易", en: "Yi" },
+    layer: { zh: "符号表示层", en: "Symbolic Representation" },
+    blurb: {
+      zh: "六十四卦作为六维二进制状态空间：变爻即比特翻转，卦与卦之间是超立方体上的路径。",
+      en: "The 64 hexagrams as a six-bit state space: a changing line is a bit flip, and transitions are paths on a hypercube.",
+    },
+  },
+  {
+    id: "wuxing",
+    href: "/lab/wuxing",
+    glyph: "五",
+    name: { zh: "五行 · 动力学", en: "Wu Xing Dynamics" },
+    short: { zh: "五行", en: "Wu Xing" },
+    layer: { zh: "符号表示层", en: "Symbolic Representation" },
+    blurb: {
+      zh: "相生与相克构成有符号有向图；在其上定义一个有界的示意性动力系统，观察反馈、振荡与平衡。",
+      en: "Generating and overcoming cycles form a signed directed graph; an illustrative bounded dynamical system runs on top of it.",
+    },
+  },
+  {
+    id: "ziwei",
+    href: "/lab/ziwei",
+    glyph: "紫",
+    name: { zh: "紫微 · 编译器", en: "Zi Wei Compiler" },
+    short: { zh: "紫微", en: "Zi Wei" },
+    layer: { zh: "初始化层", en: "Initialization" },
+    blurb: {
+      zh: "把紫微斗数呈现为透明的符号规则引擎：从出生输入到十二宫结构的编译过程，逐步可检视。",
+      en: "Zi Wei Dou Shu as a transparent rule engine: inspect the compilation from birth input to a twelve-palace structure.",
+    },
+  },
+  {
+    id: "runtime",
+    href: "/lab/runtime",
+    glyph: "运",
+    name: { zh: "运限 · 运行时", en: "Life Runtime" },
+    short: { zh: "运行时", en: "Runtime" },
+    layer: { zh: "运行时层", en: "Runtime" },
+    blurb: {
+      zh: "本命、大限、流年、流月作为叠加的时间上下文；比较两个时间点的符号状态差异。",
+      en: "Natal, decadal, yearly and monthly periods as layered temporal contexts; diff the symbolic state between two dates.",
+    },
+  },
+  {
+    id: "agency",
+    href: "/lab/agency",
+    glyph: "择",
+    name: { zh: "自由意志 · 沙盒", en: "Free Will Sandbox" },
+    short: { zh: "沙盒", en: "Agency" },
+    layer: { zh: "能动层", en: "Agency" },
+    blurb: {
+      zh: "相同初始条件、相同外部随机性，不同选择导致分叉的轨迹。包含反事实回放与自适应学习者。",
+      en: "Identical initial conditions and identical external randomness; different choices yield divergent trajectories. Counterfactual replay and adaptive learners.",
+    },
+  },
+  {
+    id: "cognition",
+    href: "/lab/cognition",
+    glyph: "识",
+    name: { zh: "认知 · 实验室", en: "Cognition Lab" },
+    short: { zh: "认知", en: "Cognition" },
+    layer: { zh: "经验层", en: "Experience" },
+    blurb: {
+      zh: "巴纳姆效应、命运与能动性框架效应、表演性预测：解释本身如何改变行动。",
+      en: "Barnum effect, fate-versus-agency framing, and performative prediction: how interpretation itself changes action.",
+    },
+  },
+];

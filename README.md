@@ -1,0 +1,86 @@
+# 未定 · UNDEFINED — A Computational Philosophy Lab
+
+> **初始条件已定，未来仍待求解。** · *The future remains undefined.*
+> Explore the space between fate and agency.
+
+UNDEFINED is an interactive digital laboratory, not a fortune-telling website. It treats traditional
+Chinese symbolic systems (I Ching, Wu Xing, Zi Wei Dou Shu) as **inspectable state spaces, graphs and
+rule engines**. It then uses dynamical systems, decision simulation and cognitive experiments to ask how rules,
+uncertainty, environment and agency coexist.
+
+Every claim in the UI carries one of five epistemic labels: **Traditional Rule · Mathematical Model ·
+Creative Analogy · Empirical Research · Speculative Philosophy**. Computing a symbolic system correctly does not
+show that it can predict anything.
+
+## Laboratories
+
+| Route | Lab | What it does |
+|---|---|---|
+| `/` | Landing | Interactive observatory: 64 hexagrams, 12 palaces, 5 elements, observer node, time rings |
+| `/lab/iching` | **Yi Engine** 易 | 64 hexagrams as a 6-bit state space; changing lines = bit flips; Q6 hypercube (64 nodes / 192 edges); BFS shortest paths; three-coin cast; Explorer / Graph / Algorithm modes; undo, history, search |
+| `/lab/wuxing` | **Wu Xing Dynamics** 五行 | Signed digraph (generating / overcoming) plus a bounded RK4-integrated ODE; presets, shocks, interaction matrix, Jacobian eigenvalues, equilibrium classification, logs, CSV export |
+| `/lab/ziwei` | **Zi Wei Compiler** 紫微 | Real charts from **iztro 2.6.5**; 4×4 palace chart; compilation trace (unavailable intermediates are labelled, never invented); palace inspector; System Architecture view; Developer JSON |
+| `/lab/runtime` | **Life Runtime** 运限 | Decadal / small-limit / yearly / monthly layers from iztro `horoscope()`; timeline playback; Traditional / Debugger / Comparison views; structured diffs and event log |
+| `/lab/agency` | **Free Will Sandbox** 自由意志 | Seeded agent model `S(t+1)=F(S,E,A,noise)`; parallel lives under shared shocks; counterfactual replay; Monte Carlo with percentiles; sensitivity sweeps; ε-greedy meta-learner |
+| `/lab/cognition` | **Cognition Lab** 认知 | Barnum/Forer interpretation demo, fate-vs-agency framing experiment with random assignment, performative-prediction simulator, local research dashboard with CSV export |
+| `/notebook` | Notebook | Browser-local entries: search, edit, delete, JSON/CSV export, clear all |
+| `/about` | Method | Philosophy, methodology, epistemic labels, glossary, limitations, references |
+
+Chinese is the default language; **EN** in the header switches to English. **纸 / NIGHT** switches between the dark theme and the warm-paper light theme. Both preferences persist locally.
+
+## Quick start
+
+```bash
+npm install
+npm run dev            # http://localhost:3000
+```
+
+Quality gates (all were run for this release; see *Verification* below):
+
+```bash
+npm run lint
+npm run typecheck
+npm run test           # Vitest unit tests (engines)
+npm run build
+npm run test:e2e       # Playwright (needs a built app; starts `next start` itself)
+```
+
+Playwright can use its bundled Chromium (`npx playwright install chromium`) or a system Chrome:
+`PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.
+
+## Privacy
+
+* No authentication, no database, no analytics, no external AI or paid APIs.
+* Zi Wei birth input lives **in memory only** (a non-persisted Zustand store). It is never written to localStorage, URLs or a server. Saving a chart to the notebook needs an explicit opt-in checkbox. The fictional demo chart is the only exception.
+* Notebook entries, cognition responses and UI preferences are stored in `localStorage` in your own browser. Nothing is uploaded. Every store has a delete/clear control.
+
+## Tech
+
+Next.js 16 (App Router, Turbopack) · React 19 · TypeScript strict · Tailwind CSS 4 · Framer Motion · Recharts · hand-written SVG
+for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every page is statically pre-rendered, and all computation runs in the browser.
+
+## Documentation
+
+* [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — structure, data flow, five-layer analogy
+* [`docs/MATH.md`](docs/MATH.md) — every equation, weight and algorithm
+* [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — traditional calculation conventions, bit order, source attribution
+* [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Vercel and self-hosting
+* [`docs/LIMITATIONS_AND_ROADMAP.md`](docs/LIMITATIONS_AND_ROADMAP.md) — known limitations, deferred work, roadmap
+* [`examples/fictional-configs.json`](examples/fictional-configs.json) — fictional inputs for every lab
+
+## Verification (this release)
+
+| Command | Result |
+|---|---|
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run typecheck` | 0 errors |
+| `npm run test` | 5 files, 69 tests passed |
+| `npm run build` | all 10 routes statically pre-rendered |
+| `npm run test:e2e` | 12 passed (11 desktop flows + 1 mobile responsive sweep) |
+
+## Disclaimer
+
+The app makes no claim that astrology, Zi Wei Dou Shu or the I Ching predicts personality, health, wealth, careers or
+events. It gives no medical, financial or relationship advice. Do not make consequential decisions from a symbolic chart alone.
+
+**UNDEFINED — The future is not a fixed output.**

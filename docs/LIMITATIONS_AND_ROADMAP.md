@@ -1,0 +1,46 @@
+# Limitations, deferred work & roadmap
+
+## Implementation status
+
+### Implemented (P0)
+Landing observatory · dark/light themes · zh/en UI · 64-hexagram state engine · Wu Xing network and simulation ·
+real iztro chart generation · palace inspection · annual (and decadal/small-limit/monthly) runtime visualisation ·
+parallel lives · cognition demonstrations · JSON/CSV export · production build.
+
+### Implemented (P1)
+Monthly runtime comparison · hypercube path animation · counterfactual mode · Monte Carlo with percentiles and
+histograms · sensitivity sweeps · ε-greedy adaptive agent · three cognition experiments · experiment notebook ·
+bilingual concept explorers on every lab.
+
+### Partially implemented
+* **Runtime**: daily and hourly layers are queried by iztro but not visualised. Dates use day 15 of each month.
+* **Zi Wei compilation trace**: lookup intermediates (bureau × birth-day tables) are not exposed by iztro and are shown as *unavailable*.
+* **Bilingual content**: UI and explanations are bilingual. Minor/adjective star names in English come from iztro's English locale as-is.
+
+### Deferred (P2 roadmap)
+* 3-D hypercube visualisation
+* Multiple traditional rule configurations side by side (diff two schools on one input)
+* Full knowledge graph of stars, palaces and transformations; rule-conflict detection
+* Symbolic reasoning engine over chart facts
+* Agent-based social simulation (interacting agents) and a reinforcement-learning lab
+* Formal experiment infrastructure: consent flows, pre-registration, hypothesis tests
+* Optional, explicitly opt-in research data collection (requires ethics approval)
+* True-solar-time correction and time-zone handling for Zi Wei input
+* Generative-art installation mode
+
+## Known limitations
+
+* **Predictive validity**: none is claimed. Correct calculation ≠ prediction.
+* **Wu Xing model**: equation form and parameters are illustrative. Other reasonable equations behave differently.
+* **Agent model**: weights are hand-chosen. Which strategy "wins" depends on them and on the environment parameters.
+* **Cognition**: measures are unvalidated; data comes from one browser; no inferential statistics.
+* **Persistence**: localStorage only, so clearing browser data deletes notes and responses. Export regularly.
+* **Text**: hexagram themes and star keywords are short original paraphrases and do not replace the classics.
+* **Charts**: Recharts renders client-side only; screen-reader users get figure labels and the accompanying tables rather than per-point narration.
+
+## Dependency advisory
+
+`npm audit` reports a moderate advisory (GHSA-6jcc-5g8w-32mx) in `i18next`, a transitive dependency of `iztro`. The
+issue concerns `deepExtend` on attacker-controlled translation resources. This app loads no external
+translation resources and passes no user input to i18next, so it is not exploitable here. No upstream fix exists yet.
+Re-check when iztro updates its i18next dependency.
