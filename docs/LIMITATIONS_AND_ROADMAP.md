@@ -23,6 +23,12 @@ bilingual concept explorers on every lab.
 * **Deferred (P2):** a full palace-stem flight graph beyond the existing `mutagedPlaces()` view, 自化 analysis, multi-school comparison, a traditional-rule knowledge graph, rule-conflict detection, a formal inference engine, an optional AI interpretation benchmark and statistical validation.
 * **Calculation limits:** values are only as correct as iztro 2.6.5 under the selected conventions. There is no true-solar-time correction. The `birthday` age divide uses the lunar birthday, which is iztro's behaviour.
 
+### Civilization Runtime: implemented, partial and deferred
+* **Implemented (P0).** Landing page; four evolution models; integrated dynamics engine; configurable stakeholders; power metrics; weighted allocation with constraints; agenda-setting experiment; AI productivity and ownership simulation; unified Control Panel; synthetic recurrence analysis; local CSV import and historical visualization; counterfactual interventions; Methodology inspector; JSON/CSV export.
+* **Implemented (P1).** Information diffusion network; five governance mechanisms plus voting and consensus; Wu Xing-inspired network; trajectory comparison with DTW and periodogram; AI labour-transition submodel; civilization memory; multiple counterfactual branches; Monte Carlo; notebook integration; bilingual encyclopedia; AR(1) null comparison.
+* **Partial.** The diffusion network informs the integrated model only through stakeholder information access, information spending and narrative-power concentration; it is not coupled tick by tick. No verified historical dataset is bundled (the build environment could not download them); users import files locally. Negotiation and bargaining are not implemented.
+* **Deferred.** Change-point detection and wavelets; Web Workers; persisted shared configuration; everything in the P2 list of [`CIVILIZATION.md`](CIVILIZATION.md#16-roadmap).
+
 ### Deferred (P2 roadmap)
 * 3-D hypercube visualisation
 * Multiple traditional rule configurations side by side (diff two schools on one input)

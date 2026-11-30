@@ -201,7 +201,7 @@ export function Segmented<T extends string>({
 
 /* ───────── Epistemic labels ─────────
    Every claim in the app is tagged with what kind of thing it is. */
-export type Epistemic = "traditional" | "model" | "analogy" | "empirical" | "speculative";
+export type Epistemic = "traditional" | "model" | "analogy" | "empirical" | "speculative" | "observation" | "hypothesis" | "simulation" | "philosophy";
 
 const EPI: Record<Epistemic, { glyph: string; zh: string; en: string; cls: string }> = {
   traditional: { glyph: "傳", zh: "传统规则", en: "Traditional Rule", cls: "text-gold border-gold/50" },
@@ -209,6 +209,10 @@ const EPI: Record<Epistemic, { glyph: string; zh: string; en: string; cls: strin
   analogy: { glyph: "≈", zh: "创意类比", en: "Creative Analogy", cls: "text-ink2 border-line" },
   empirical: { glyph: "◎", zh: "实证研究", en: "Empirical Research", cls: "text-ink border-ink2/60" },
   speculative: { glyph: "？", zh: "思辨哲学", en: "Speculative Philosophy", cls: "text-ink2 border-dashed border-ink2/60" },
+  observation: { glyph: "◉", zh: "历史观察", en: "Historical Observation", cls: "text-[var(--s4)] border-[var(--s4)]/60" },
+  hypothesis: { glyph: "H", zh: "研究假设", en: "Research Hypothesis", cls: "text-ink border-dashed border-gold/60" },
+  simulation: { glyph: "∿", zh: "数学模拟", en: "Mathematical Simulation", cls: "text-green border-green/60" },
+  philosophy: { glyph: "道", zh: "传统哲学", en: "Traditional Philosophy", cls: "text-gold border-gold/50" },
 };
 
 export function Tag({ kind, className }: { kind: Epistemic; className?: string }) {

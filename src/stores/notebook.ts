@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type ModuleId = "iching" | "wuxing" | "ziwei" | "runtime" | "agency" | "cognition" | "reflection";
+export type ModuleId = "iching" | "wuxing" | "ziwei" | "runtime" | "agency" | "cognition" | "civilization" | "reflection";
 
 export interface NotebookEntry {
   id: string;

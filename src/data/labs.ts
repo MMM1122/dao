@@ -1,7 +1,7 @@
 import type { Bilingual } from "@/lib/i18n";
 
 export interface LabInfo {
-  id: "iching" | "wuxing" | "ziwei" | "runtime" | "agency" | "cognition";
+  id: "iching" | "wuxing" | "ziwei" | "runtime" | "agency" | "cognition" | "civilization";
   href: string;
   glyph: string;
   name: Bilingual;
@@ -81,6 +81,18 @@ export const LABS: LabInfo[] = [
     blurb: {
       zh: "巴纳姆效应、命运与能动性框架效应、表演性预测：解释本身如何改变行动。",
       en: "Barnum effect, fate-versus-agency framing, and performative prediction: how interpretation itself changes action.",
+    },
+  },
+  {
+    id: "civilization",
+    href: "/lab/civilization",
+    glyph: "文",
+    name: { zh: "文明运行时", en: "Civilization Runtime" },
+    short: { zh: "文明", en: "Civilization" },
+    layer: { zh: "能动层 · 集体", en: "Agency · Collective" },
+    blurb: {
+      zh: "把文明视为一个演化系统：知识、资源、制度、信息、技术与权力分布共同塑造轨迹。一个集成模拟连接权力、议程、治理、AI 经济、复现分析与反事实分支。",
+      en: "Civilization as an evolving system shaped by knowledge, resources, institutions, information, technology and the distribution of power. One integrated simulation links power, agenda-setting, governance, the AI economy, recurrence analysis and counterfactual branches.",
     },
   },
 ];

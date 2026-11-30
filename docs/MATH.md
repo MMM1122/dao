@@ -3,7 +3,7 @@
 All models are **illustrative**. Their equations and weights are modelling choices made for this lab, documented here.
 They are not traditional formulas and not empirical estimates. Each section names the source file that implements it.
 
-**Contents:** [1 · Yi Engine](#1-yi-engine--binary-state-space) · [2 · Wu Xing](#2-wu-xing-dynamics) · [3 · Free Will Sandbox](#3-free-will-sandbox) · [4 · Cognition Lab](#4-cognition-lab--performative-prediction) · [5 · Statistics](#5-statistics)
+**Contents:** [1 · Yi Engine](#1-yi-engine--binary-state-space) · [2 · Wu Xing](#2-wu-xing-dynamics) · [3 · Free Will Sandbox](#3-free-will-sandbox) · [4 · Cognition Lab](#4-cognition-lab--performative-prediction) · [5 · Statistics](#5-statistics) · [6 · Civilization Runtime](#6-civilization-runtime)
 
 ---
 
@@ -368,3 +368,17 @@ Q(p) = x_{(\lfloor h \rfloor)} + \big(h - \lfloor h \rfloor\big)\big(x_{(\lceil 
 ```
 
 Histograms use equal-width bins over $`[\min, \max]`$. The last bin is closed on the right.
+
+---
+
+## 6. Civilization Runtime
+
+The integrated civilization model is documented in full in [`CIVILIZATION.md`](CIVILIZATION.md). That document covers the state vector, the 12-stage update order, every equation and coefficient, the power aggregation and feedback, the governance allocation, the AI economy, information diffusion, recurrence quantification and counterfactual guarantees. Two central relations:
+
+```math
+S(t+1) = F\big(S(t),\ \text{Environment}(t),\ \text{Policy}(t),\ \text{Power}(t),\ \text{Information}(t),\ \text{Technology}(t),\ \text{Noise}(t)\big)
+```
+
+```math
+\text{Allocation}(k) = B\cdot\frac{\sum_i w_i\,p_{i,k}}{\sum_i w_i},\qquad R_{ij} = \begin{cases}1 & \lVert X_i - X_j\rVert_2 \le \varepsilon\\ 0 & \text{otherwise}\end{cases}
+```

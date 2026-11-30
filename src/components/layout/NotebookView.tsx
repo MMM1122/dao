@@ -7,7 +7,7 @@ import { useNotebook, type ModuleId, type NotebookEntry } from "@/stores/noteboo
 import { useT } from "@/lib/i18n";
 import { downloadCSV, downloadJSON, stamp } from "@/lib/storage/export";
 
-const MODULES: (ModuleId | "all")[] = ["all", "iching", "wuxing", "ziwei", "runtime", "agency", "cognition", "reflection"];
+const MODULES: (ModuleId | "all")[] = ["all", "iching", "wuxing", "ziwei", "runtime", "agency", "cognition", "civilization", "reflection"];
 
 function EntryCard({ e }: { e: NotebookEntry }) {
   const { t } = useT();

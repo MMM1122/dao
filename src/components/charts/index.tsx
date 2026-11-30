@@ -149,7 +149,7 @@ export function Bars({
       <BarChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
         <CartesianGrid stroke="var(--border)" strokeOpacity={0.4} vertical={false} />
         <XAxis dataKey={xKey} {...axisProps} />
-        <YAxis {...axisProps} width={44} allowDecimals={false} />
+        <YAxis {...axisProps} width={44} allowDecimals={data.some((row) => series.some((x) => typeof row[x.key] === "number" && !Number.isInteger(row[x.key] as number)))} />
         <Tooltip {...tooltipProps} cursor={{ fill: "var(--lemon-soft)" }} />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
         {series.map((s, i) => {

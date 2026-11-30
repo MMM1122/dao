@@ -19,6 +19,8 @@ src/
   app/                    Next.js App Router routes (thin server pages exporting metadata)
     page.tsx              landing (client)
     lab/{iching,wuxing,ziwei,runtime,agency,cognition}/page.tsx
+    lab/civilization/     layout.tsx (sub-navigation) + 11 routes: overview, dynamics, models, power, narrative,
+                          governance, ai, recurrence, history, counterfactual, research
     notebook/  about/
   components/
     layout/               SiteHeader, Providers (theme/lang/store hydration), LabShell,
@@ -26,7 +28,7 @@ src/
     ui/                   Button, Panel, Slider, Select, Segmented, Tag (epistemic label), Stat, Mono, Empty, …
     charts/               Recharts wrappers (TimeSeries, Bars) with colour + dash styles
     visualization/        Observatory (landing SVG)
-    iching/ wuxing/ ziwei/ runtime/ agency/ cognition/   lab UIs
+    iching/ wuxing/ ziwei/ runtime/ agency/ cognition/ civilization/   lab UIs
   lib/
     engines/              PURE, UI-free, unit-tested computation
       iching/             bit model, King Wen table builder, Q6, BFS, coin cast, layouts
@@ -35,6 +37,9 @@ src/
       runtime/            horoscope snapshots, structured diff, event log
       agency/             transition F, strategies, ε-greedy, counterfactual, Monte Carlo
       cognition/          stimuli, assignment, summaries, performative-prediction model
+      civilization/       integrated dynamics (12-stage tick), power, governance, evaluation, AI economy,
+                          information networks, evolution & memory, Wu Xing-inspired network, recurrence,
+                          statistics, counterfactual branches, CSV validation (see docs/CIVILIZATION.md)
     math/linalg.ts        char. polynomial, Durand–Kerner roots, numeric Jacobian
     statistics/stats.ts   mean, sd, type-7 percentiles, histogram
     random/prng.ts        mulberry32, FNV seed hashing, derived streams, Box–Muller, shuffle
@@ -42,7 +47,7 @@ src/
     i18n/                 `useT()` → t(zh, en)
   data/                   hexagrams, trigrams, stars/palaces, references, lab registry
   stores/                 settings (persisted), notebook (persisted), cognition (persisted),
-                          ziwei (IN-MEMORY ONLY — birth data)
+                          ziwei (IN-MEMORY ONLY — birth data), civilization (IN-MEMORY shared SimConfig + imported CSV)
   tests/unit, tests/e2e
 ```
 

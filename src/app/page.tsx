@@ -130,11 +130,11 @@ export default function Home() {
       {/* Labs */}
       <section className="mx-auto max-w-[1400px] px-4 pb-8 md:px-8">
         <div className="mb-8">
-          <div className="font-mono text-[10px] tracking-[0.35em] text-ink2">LABORATORIES · 六个实验室</div>
+          <div className="font-mono text-[10px] tracking-[0.35em] text-ink2">LABORATORIES · 七个实验室</div>
         </div>
         <div className="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
           {LABS.map((lab, i) => (
-            <Link key={lab.id} href={lab.href} className="group flex min-h-[220px] flex-col bg-bg p-6 transition-colors hover:bg-bg2" data-testid={`lab-card-${lab.id}`}>
+            <Link key={lab.id} href={lab.href} className={`group flex min-h-[220px] flex-col bg-bg p-6 transition-colors hover:bg-bg2 ${i === LABS.length - 1 && LABS.length % 3 === 1 ? "sm:col-span-2 lg:col-span-3" : ""}`} data-testid={`lab-card-${lab.id}`}>
               <div className="flex items-start justify-between">
                 <span className="font-mono text-[10px] tracking-[0.3em] text-ink2">0{i + 1} · {p(lab.layer)}</span>
                 <span aria-hidden className="font-serif text-3xl text-ink2/50 transition-colors group-hover:text-lemon">{lab.glyph}</span>

@@ -25,6 +25,7 @@ show that it can predict anything.
 | `/lab/runtime` | **Life Runtime** 运限 | Decadal / small-limit / yearly / monthly layers from iztro `horoscope()`; timeline playback; Traditional / Debugger / Comparison views; structured diffs and event log |
 | `/lab/agency` | **Free Will Sandbox** 自由意志 | Seeded agent model `S(t+1)=F(S,E,A,noise)`; parallel lives under shared shocks; counterfactual replay; Monte Carlo with percentiles; sensitivity sweeps; ε-greedy meta-learner |
 | `/lab/cognition` | **Cognition Lab** 认知 | Barnum/Forer interpretation demo, fate-vs-agency framing experiment with random assignment, performative-prediction simulator, local research dashboard with CSV export |
+| `/lab/civilization` | **Civilization Runtime** 文明运行时 | 11 sub-routes. One integrated, seeded civilization simulation (14 indices, 12-stage tick) fed by power (5 dimensions, HHI/Gini, switchable feedback), governance (5 mechanisms, agenda filtering, constraints, multi-objective evaluation), information access and an AI economy. Also: Control Panel with debugger and logs, evolution models and civilization memory, Wu Xing-inspired feedback network, information diffusion and agenda-setting experiment, AI two-society experiment, recurrence plots, local CSV import with comparison, counterfactual branches, research workspace and encyclopedia. See [`docs/CIVILIZATION.md`](docs/CIVILIZATION.md) |
 | `/notebook` | Notebook | Browser-local entries: search, edit, delete, JSON/CSV export, clear all |
 | `/about` | Method | Philosophy, methodology, epistemic labels, glossary, limitations, references |
 
@@ -73,6 +74,7 @@ P(\text{success}) = \sigma\big(\kappa\,(e(q) - \theta)\big), \qquad q_{t+1} = P\
 | Agent transition, counterfactuals, Monte Carlo, ε-greedy | `src/lib/engines/agency/`, `src/lib/random/prng.ts` |
 | Performative prediction, experiment summaries | `src/lib/engines/cognition/` |
 | Mean, SD, percentiles, histograms | `src/lib/statistics/stats.ts` |
+| Civilization dynamics, power, governance, AI economy, information, recurrence, counterfactuals, CSV validation | `src/lib/engines/civilization/` — equations in [`docs/CIVILIZATION.md`](docs/CIVILIZATION.md) |
 
 ## Quick start
 
@@ -110,6 +112,7 @@ for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — structure, data flow, five-layer analogy
 * [`docs/MATH.md`](docs/MATH.md) — **mathematical models**: every equation, weight and algorithm (rendered LaTeX)
 * [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — traditional calculation conventions, bit order, source attribution
+* [`docs/CIVILIZATION.md`](docs/CIVILIZATION.md) — Civilization Runtime: integrated model, governance mechanisms, data sources and licenses, assumptions, tests, limitations, roadmap
 * [`docs/ZIWEI_V2.md`](docs/ZIWEI_V2.md) — Zi Wei chart adapter, calendar and age conventions, interpretation rules and their attribution
 * [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Vercel and self-hosting
 * [`docs/LIMITATIONS_AND_ROADMAP.md`](docs/LIMITATIONS_AND_ROADMAP.md) — known limitations, deferred work, roadmap
@@ -121,9 +124,9 @@ for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every
 |---|---|
 | `npm run lint` | 0 errors, 0 warnings |
 | `npm run typecheck` | 0 errors |
-| `npm run test` | 7 files, 103 tests passed |
-| `npm run build` | all 10 routes statically pre-rendered |
-| `npm run test:e2e` | 23 passed (22 desktop flows, including 11 for Zi Wei V2, plus 1 mobile responsive sweep) |
+| `npm run test` | 11 files, 142 tests passed |
+| `npm run build` | all 21 app routes statically pre-rendered |
+| `npm run test:e2e` | 34 passed (33 desktop flows, including 11 for Zi Wei V2 and 11 for Civilization Runtime, plus 1 mobile responsive sweep) |
 
 ## Disclaimer
 
