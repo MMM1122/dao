@@ -104,7 +104,7 @@ export function RuntimeLab() {
         <Empty title={t("尚无命盘", "No chart loaded")}>
           <div className="mt-3 flex justify-center gap-2">
             <Button onClick={loadDemo}>{t("载入虚构示例", "Load fictional demo")}</Button>
-            <Link href="/lab/ziwei" className="inline-flex h-9 items-center border border-line px-3 text-sm text-ink hover:border-gold">{t("去紫微编译器", "Go to Zi Wei Compiler")}</Link>
+            <Link href="/lab/ziwei" className="inline-flex h-9 items-center border border-line px-3 text-sm text-ink hover:border-gold">{t("去紫微检视器", "Go to the Zi Wei Lab")}</Link>
           </div>
         </Empty>
       </LabShell>
@@ -190,6 +190,9 @@ export function RuntimeLab() {
         <span>{t("当前命盘", "Chart")}: <span className="font-mono text-ink">{chart.solarDate} · {lang === "zh" ? chart.time.zh : chart.time.en}</span></span>
         {isDemo ? <span className="border border-gold/50 px-2 py-0.5 text-gold">{t("虚构示例", "Fictional demo")}</span> : <span>{t("（你在本会话中编译的命盘，仅存于内存）", "(chart compiled this session, memory only)")}</span>}
         <Link href="/lab/ziwei" className="text-gold hover:underline">{t("更换命盘 →", "Change chart →")}</Link>
+        <Link href="/lab/ziwei" className="border border-lemon/60 px-2 py-0.5 text-lemon hover:bg-lemon-soft" data-testid="rt-v2-link">
+          {t("打开完整多层工作区（图层、四化矩阵、比较、课程）→", "Open the full multi-layer workspace (layers, transformation matrix, comparison, lessons) →")}
+        </Link>
       </div>
 
       {/* Timeline */}

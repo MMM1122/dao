@@ -39,12 +39,12 @@ export const LABS: LabInfo[] = [
     id: "ziwei",
     href: "/lab/ziwei",
     glyph: "紫",
-    name: { zh: "紫微 · 编译器", en: "Zi Wei Compiler" },
+    name: { zh: "紫微 · 多层检视器", en: "Zi Wei Lab · Chart Inspector" },
     short: { zh: "紫微", en: "Zi Wei" },
     layer: { zh: "初始化层", en: "Initialization" },
     blurb: {
-      zh: "把紫微斗数呈现为透明的符号规则引擎：从出生输入到十二宫结构的编译过程，逐步可检视。",
-      en: "Zi Wei Dou Shu as a transparent rule engine: inspect the compilation from birth input to a twelve-palace structure.",
+      zh: "像调试器一样检视紫微斗数：图层管理、本命/大限/流年宫位重排、多层四化矩阵、三方四正、时间线比较、可追溯的读盘报告与互动课程。",
+      en: "Inspect Zi Wei Dou Shu like a debugger: layer manager, natal/decadal/yearly palace remapping, multi-layer transformation matrix, three-way relations, timeline comparison, a rule-traced reading report and guided lessons.",
     },
   },
   {
@@ -55,8 +55,8 @@ export const LABS: LabInfo[] = [
     short: { zh: "运行时", en: "Runtime" },
     layer: { zh: "运行时层", en: "Runtime" },
     blurb: {
-      zh: "本命、大限、流年、流月作为叠加的时间上下文；比较两个时间点的符号状态差异。",
-      en: "Natal, decadal, yearly and monthly periods as layered temporal contexts; diff the symbolic state between two dates.",
+      zh: "运限的精简视图：本命、大限、流年、流月作为叠加的时间上下文；比较两个时间点的符号状态差异。完整工作区见紫微检视器。",
+      en: "A compact view of the periods: natal, decadal, yearly and monthly as layered temporal contexts; diff the symbolic state between two dates. The full workspace lives in the Zi Wei Lab.",
     },
   },
   {

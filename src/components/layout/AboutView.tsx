@@ -84,6 +84,7 @@ Layer 1  ${t("初始化", "Initialization")}         ${t("输入、符号规则�
             <p>{t("有界的五维 ODE，RK4 积分，正项带 (1−x) 因子、负项带 x 因子，使 [0,1]⁵ 正向不变。稳定性用数值雅可比与特征多项式求根。", "A bounded 5-D ODE with RK4; positive terms carry (1−x) and negative terms carry x so that [0,1]⁵ is forward-invariant. Stability via numerical Jacobian and characteristic-polynomial roots.")}</p>
             <h3>{t("紫微与运限", "Zi Wei & Runtime")}</h3>
             <p>{t("全部排盘与运限数据来自 iztro（固定版本，MIT 许可）。本应用不自行编造任何中间值；库未公开的中间值标为“不可用”。", "All chart and period data come from iztro (pinned, MIT). The app never fabricates intermediate values; those the library does not expose are marked unavailable.")}</p>
+            <p>{t("紫微检视器把本命盘建成不可变的数据模型，所选日期只重新计算时间层（大限、小限、流年、流月）；图层开关只改变显示。各层四化分别记录，不覆盖、不抵消、不加倍。虚岁取自 iztro，周岁按公历生日计算；童限与出生前日期都会明确标出。解读句来自透明的规则模板，每一句都带规则编号、输入事实与来源。", "The Zi Wei Lab builds the natal chart as an immutable model; the selected date recomputes only the time layers (decade, small limit, year, month), and layer toggles change display only. Transformations are kept per layer — never overwritten, cancelled or doubled. Nominal age comes from iztro and chronological age from the Gregorian birthday; the childhood period and pre-birth dates are labelled explicitly. Interpretive sentences come from transparent rule templates, each carrying a rule id, input facts and source.")}</p>
             <h3>{t("能动性", "Agency")}</h3>
             <p>{t("确定性种子伪随机数；环境序列预先生成并由所有能动体共享；能动体内部随机性使用独立派生流，因此反事实回放严格保留外部随机性。", "Seeded PRNG; the environment sequence is pre-generated and shared by all agents; agent-internal randomness uses an independent derived stream, so counterfactual replay preserves external randomness exactly.")}</p>
             <h3>{t("认知", "Cognition")}</h3>
@@ -94,7 +95,8 @@ Layer 1  ${t("初始化", "Initialization")}         ${t("输入、符号规则�
           <div className="prose-lab text-sm text-ink2">
             <ul>
               <li>{t("紫微：未实现真太阳时校正与时区换算；只支持 iztro 提供的两种安星流派。", "Zi Wei: no true-solar-time correction or time-zone conversion; only the two placement schools iztro provides.")}</li>
-              <li>{t("运限：未可视化流日、流时。", "Runtime: daily and hourly layers are not visualised.")}</li>
+              <li>{t("运限：流日、流时已计算并可在 JSON 中查看，但盘面尚未提供对应图层。", "Periods: daily and hourly layers are computed and visible in the JSON, but have no chart layers yet.")}</li>
+              <li>{t("紫微解读只覆盖宫位、主星、亮度、借星与四化等一般性传统规则，不做格局判断；各流派说法不一。", "Zi Wei interpretations cover only general rules (palaces, major stars, brightness, borrowing, transformations), not pattern (格局) readings; schools differ.")}</li>
               <li>{t("五行与能动体模型的方程与权重是演示性选择，换一套假设会得出不同行为。", "Equations and weights in the Wu Xing and agent models are illustrative choices; different assumptions give different behaviour.")}</li>
               <li>{t("认知实验的测量未经验证，样本仅来自单个浏览器。", "Cognition measures are unvalidated, and samples come from a single browser.")}</li>
               <li>{t("卦与星曜的文字是简短的原创概括，不能替代原典与注疏传统。", "Hexagram and star texts are short original summaries; they do not replace the classics and their commentaries.")}</li>
