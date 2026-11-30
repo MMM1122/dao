@@ -8,6 +8,8 @@ Chinese symbolic systems (I Ching, Wu Xing, Zi Wei Dou Shu) as **inspectable sta
 rule engines**. It then uses dynamical systems, decision simulation and cognitive experiments to ask how rules,
 uncertainty, environment and agency coexist.
 
+📐 **Mathematical models:** the equations are summarised [below](#mathematical-models) and fully documented in [`docs/MATH.md`](docs/MATH.md).
+
 Every claim in the UI carries one of five epistemic labels: **Traditional Rule · Mathematical Model ·
 Creative Analogy · Empirical Research · Speculative Philosophy**. Computing a symbolic system correctly does not
 show that it can predict anything.
@@ -27,6 +29,50 @@ show that it can predict anything.
 | `/about` | Method | Philosophy, methodology, epistemic labels, glossary, limitations, references |
 
 Chinese is the default language; **EN** in the header switches to English. **纸 / NIGHT** switches between the dark theme and the warm-paper light theme. Both preferences persist locally.
+
+## Mathematical models
+
+All of these are illustrative models with stated assumptions; none is a traditional formula or an empirical estimate.
+Full derivations, parameters and tests are in [`docs/MATH.md`](docs/MATH.md).
+
+**Yi Engine: a 6-bit state space.** Line $`k`$ (bottom = 1) is bit $`k-1`$, and a changing line is an XOR:
+
+```math
+v = \sum_{k=1}^{6} \ell_k 2^{k-1}, \qquad v' = v \oplus 2^{k-1}, \qquad d_H(a,b) = \operatorname{popcount}(a \oplus b)
+```
+
+The states form the hypercube $`Q_6`$: 64 nodes, 192 edges, and shortest path length $`= d_H`$ (breadth-first search).
+
+**Wu Xing: a bounded signed-graph ODE**, integrated with RK4. The box $`[0,1]^5`$ is forward-invariant:
+
+```math
+\frac{dx_i}{dt} = r x_i(1-x_i) - \delta x_i + \alpha\, x_{i-1}(1-x_i) - \beta\, x_{i-2}\, x_i + u_i(t)(1-x_i) - d_i(t)\, x_i
+```
+
+Equilibria are classified by the eigenvalues of the numerical Jacobian $`J = \partial f / \partial x`$.
+
+**Free Will Sandbox: a seeded agent model.** The environment $`E(t)`$ is shared by every agent and by counterfactual replays:
+
+```math
+S(t+1) = \operatorname{clamp}_{[0,100]}\big(S(t) + \Delta(S(t), E(t), A(t))\big), \qquad
+Q(a) \leftarrow Q(a) + \alpha\big(r_t - Q(a)\big)
+```
+
+It includes a time budget, diminishing returns, a hard resource constraint and a quadratic overwork penalty. It also has an ε-greedy learner, Monte Carlo runs with type-7 percentiles, and sensitivity sweeps.
+
+**Performative prediction.** A published prediction changes effort, and effort changes the outcome:
+
+```math
+P(\text{success}) = \sigma\big(\kappa\,(e(q) - \theta)\big), \qquad q_{t+1} = P\big(\text{success} \mid e(q_t)\big)
+```
+
+| Model | Code |
+|---|---|
+| Hexagram state space, Q6, BFS, coin cast | `src/lib/engines/iching/` |
+| Wu Xing ODE, RK4, stability | `src/lib/engines/wuxing/`, `src/lib/math/linalg.ts` |
+| Agent transition, counterfactuals, Monte Carlo, ε-greedy | `src/lib/engines/agency/`, `src/lib/random/prng.ts` |
+| Performative prediction, experiment summaries | `src/lib/engines/cognition/` |
+| Mean, SD, percentiles, histograms | `src/lib/statistics/stats.ts` |
 
 ## Quick start
 
@@ -62,7 +108,7 @@ for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every
 ## Documentation
 
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — structure, data flow, five-layer analogy
-* [`docs/MATH.md`](docs/MATH.md) — every equation, weight and algorithm
+* [`docs/MATH.md`](docs/MATH.md) — **mathematical models**: every equation, weight and algorithm (rendered LaTeX)
 * [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — traditional calculation conventions, bit order, source attribution
 * [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Vercel and self-hosting
 * [`docs/LIMITATIONS_AND_ROADMAP.md`](docs/LIMITATIONS_AND_ROADMAP.md) — known limitations, deferred work, roadmap
