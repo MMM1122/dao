@@ -27,14 +27,14 @@ The binary string is displayed **MSB-first** (top line first), matching the draw
 A changing line is a bit flip. A set $`L`$ of changing lines applies an XOR mask:
 
 ```math
-\operatorname{flip}_k(v) = v \oplus 2^{\,k-1},
+\mathrm{flip}_k(v) = v \oplus 2^{\,k-1},
 \qquad
 v' = v \oplus \sum_{k \in L} 2^{\,k-1},
 \qquad
-d_H(a,b) = \operatorname{popcount}(a \oplus b)
+d_H(a,b) = \mathrm{popcount}(a \oplus b)
 ```
 
-Every flip is its own inverse: $`\operatorname{flip}_k(\operatorname{flip}_k(v)) = v`$.
+Every flip is its own inverse: $`\mathrm{flip}_k(\mathrm{flip}_k(v)) = v`$.
 
 ### Hypercube $`Q_6`$
 
@@ -46,7 +46,7 @@ The shortest path is found by **breadth-first search**. In $`Q_6`$ its length al
 
 ### 2-D layouts
 
-1. **Layered:** column = Hamming weight $`\operatorname{popcount}(v)`$, giving column sizes $`\binom{6}{w} = 1, 6, 15, 20, 15, 6, 1`$.
+1. **Layered:** column = Hamming weight $`\mathrm{popcount}(v)`$, giving column sizes $`\binom{6}{w} = 1, 6, 15, 20, 15, 6, 1`$.
 2. **Linear projection** $`\mathbb{R}^6 \to \mathbb{R}^2`$, with $`s_i(v) = \pm 1`$ for bit $`i`$:
 
 ```math
@@ -124,7 +124,7 @@ k_1 &= f(x_n,\ t_n) &
 k_2 &= f\!\left(x_n + \tfrac{h}{2}k_1,\ t_n + \tfrac{h}{2}\right) \\
 k_3 &= f\!\left(x_n + \tfrac{h}{2}k_2,\ t_n + \tfrac{h}{2}\right) &
 k_4 &= f(x_n + h k_3,\ t_n + h) \\
-x_{n+1} &= \operatorname{clamp}_{[0,1]}\!\left(x_n + \tfrac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)\right)
+x_{n+1} &= \mathrm{clamp}_{[0,1]}\!\left(x_n + \tfrac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)\right)
 \end{aligned}
 ```
 
@@ -149,7 +149,7 @@ These indicators are computed for the autonomous system (shock removed):
    ```
 3. **Eigenvalues** from the characteristic polynomial $`\det(\lambda I - J)`$. Its coefficients come from Faddeev–LeVerrier:
    ```math
-   M_0 = 0,\quad c_0 = 1, \qquad M_k = J M_{k-1} + c_{k-1} I, \qquad c_k = -\frac{1}{k}\operatorname{tr}(J M_k)
+   M_0 = 0,\quad c_0 = 1, \qquad M_k = J M_{k-1} + c_{k-1} I, \qquad c_k = -\frac{1}{k}\mathrm{tr}(J M_k)
    ```
    The roots are found by Durand–Kerner iteration:
    ```math
@@ -159,9 +159,9 @@ These indicators are computed for the autonomous system (shock removed):
 
 | Condition | Classification |
 |---|---|
-| all $`\operatorname{Re}\lambda < 0`$, all real | stable node (monotone convergence) |
-| all $`\operatorname{Re}\lambda < 0`$, some complex | stable focus (damped oscillation) |
-| some $`\operatorname{Re}\lambda \ge 0`$ | unstable equilibrium |
+| all $`\mathrm{Re}\lambda < 0`$, all real | stable node (monotone convergence) |
+| all $`\mathrm{Re}\lambda < 0`$, some complex | stable focus (damped oscillation) |
+| some $`\mathrm{Re}\lambda \ge 0`$ | unstable equilibrium |
 | no fixed point reached | possible sustained oscillation / limit cycle |
 
 With the High Inhibition preset no fixed point is reached. This is a numerical hint of a Hopf bifurcation as $`\beta`$ grows.
@@ -195,11 +195,11 @@ The action is $`A = (L,\ \rho_{\text{rest}},\ \pi,\ X,\ \rho,\ a)`$: learning, r
 \text{work} = 1 - L - \rho_{\text{rest}} - \pi
 ```
 
-The environment is pre-generated once per seed from the stream $`\text{deriveSeed}(\text{seed}, \texttt{"environment"})`$, with exactly five draws per step. It is **shared by every agent**:
+The environment is pre-generated once per seed from the stream $`\text{deriveSeed}(\text{seed}, \text{"environment"})`$, with exactly five draws per step. It is **shared by every agent**:
 
 ```math
 \begin{aligned}
-o_t &= \operatorname{clamp}_{[0.05,\,1]}\!\Big(o + 0.15\sin\!\big(\tfrac{2\pi t}{20} + \varphi\big) + 0.1\,\sigma\,\varepsilon_t\Big), & \varepsilon_t &\sim \mathcal N(0,1) \\
+o_t &= \mathrm{clamp}_{[0.05,\,1]}\!\Big(o + 0.15\sin\!\big(\tfrac{2\pi t}{20} + \varphi\big) + 0.1\,\sigma\,\varepsilon_t\Big), & \varepsilon_t &\sim \mathcal N(0,1) \\
 \eta_t &\sim \mathcal N(0,1) \quad (\text{market}), & \xi_t &= \begin{cases} -\,\text{size}\cdot(0.5 + U_t) & \text{w.p. } p_{\text{shock}} \\ 0 & \text{otherwise}\end{cases} \\
 \text{disc}_t &\sim \mathcal U(0,1)
 \end{aligned}
@@ -259,7 +259,7 @@ Relationships and adaptability. Adaptability also learns from adversity:
 Every variable is bounded:
 
 ```math
-S(t+1) = \operatorname{clamp}_{[0,100]}\big(S(t) + \Delta S\big)
+S(t+1) = \mathrm{clamp}_{[0,100]}\big(S(t) + \Delta S\big)
 ```
 
 The **composite index** $`U(S) = \tfrac15 (K + R + W + Rel + Ad)`$ is an arbitrary equal-weight summary. It does **not** measure a good life.
@@ -277,7 +277,7 @@ The **Adaptive Rule** is a fixed function of state. Its base action is (.2, .2, 
 
 ### ε-greedy meta-learner
 
-The arms are {Explorer, Optimizer, Risk Taker, Stability}. The learner's randomness comes from its own stream $`\text{deriveSeed}(\text{seed}, \texttt{"agent:learner"})`$, so it never touches $`E(t)`$:
+The arms are {Explorer, Optimizer, Risk Taker, Stability}. The learner's randomness comes from its own stream $`\text{deriveSeed}(\text{seed}, \text{"agent:learner"})`$, so it never touches $`E(t)`$:
 
 ```math
 \text{arm}_t =
@@ -303,7 +303,7 @@ S'(t) = S(t)\ \ \forall\, t \le k \quad (\text{tested})
 
 ### Monte Carlo
 
-Run $`r`$ uses $`\text{seed}_r = \operatorname{FNV1a}(\text{baseSeed} : r)`$, and strategies share the environment within a run ($`r \le 2000`$). Reported statistics: mean, median, $`P_{10}`$, $`P_{90}`$, sample SD and histograms. A sensitivity sweep reports the mean final $`U`$ over five values of one environment parameter.
+Run $`r`$ uses $`\text{seed}_r = \mathrm{FNV1a}(\text{baseSeed} : r)`$, and strategies share the environment within a run ($`r \le 2000`$). Reported statistics: mean, median, $`P_{10}`$, $`P_{90}`$, sample SD and histograms. A sensitivity sweep reports the mean final $`U`$ over five values of one environment parameter.
 
 ### PRNG
 
@@ -322,7 +322,7 @@ Z = \sqrt{-2\ln U_1}\,\cos(2\pi U_2)
 A predictor publishes $`q`$, a predicted probability of success. Effort reacts to it, with sensitivity $`s`$:
 
 ```math
-e(q) = \operatorname{clamp}_{[0,1]}
+e(q) = \mathrm{clamp}_{[0,1]}
 \begin{cases}
 e_0 + 2s\,(q - 0.5) & \text{discouraging (bad forecast} \Rightarrow \text{less effort)} \\
 e_0 - 2s\,(q - 0.5) & \text{motivating (bad forecast} \Rightarrow \text{more effort)} \\

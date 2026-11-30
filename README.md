@@ -38,7 +38,7 @@ Full derivations, parameters and tests are in [`docs/MATH.md`](docs/MATH.md).
 **Yi Engine: a 6-bit state space.** Line $`k`$ (bottom = 1) is bit $`k-1`$, and a changing line is an XOR:
 
 ```math
-v = \sum_{k=1}^{6} \ell_k 2^{k-1}, \qquad v' = v \oplus 2^{k-1}, \qquad d_H(a,b) = \operatorname{popcount}(a \oplus b)
+v = \sum_{k=1}^{6} \ell_k 2^{k-1}, \qquad v' = v \oplus 2^{k-1}, \qquad d_H(a,b) = \mathrm{popcount}(a \oplus b)
 ```
 
 The states form the hypercube $`Q_6`$: 64 nodes, 192 edges, and shortest path length $`= d_H`$ (breadth-first search).
@@ -54,7 +54,7 @@ Equilibria are classified by the eigenvalues of the numerical Jacobian $`J = \pa
 **Free Will Sandbox: a seeded agent model.** The environment $`E(t)`$ is shared by every agent and by counterfactual replays:
 
 ```math
-S(t+1) = \operatorname{clamp}_{[0,100]}\big(S(t) + \Delta(S(t), E(t), A(t))\big), \qquad
+S(t+1) = \mathrm{clamp}_{[0,100]}\big(S(t) + \Delta(S(t), E(t), A(t))\big), \qquad
 Q(a) \leftarrow Q(a) + \alpha\big(r_t - Q(a)\big)
 ```
 
