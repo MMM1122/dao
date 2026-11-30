@@ -17,6 +17,12 @@ bilingual concept explorers on every lab.
 * **Zi Wei compilation trace**: lookup intermediates (bureau × birth-day tables) are not exposed by iztro and are shown as *unavailable*.
 * **Bilingual content**: UI and explanations are bilingual. Minor/adjective star names in English come from iztro's English locale as-is.
 
+### Zi Wei Lab V2: implemented, partial and deferred
+* **Implemented:** all P0 items (multi-layer manager, scope switching, ages and time display, dynamic remapping, timeline, inspector, 三方四正, multi-scope 四化, matrix, explainable terms and numbers, JSON) and all P1 items (small-limit and monthly interfaces, comparison mode, star encyclopedia, seven lessons, runtime debugger, structured report).
+* **Partial:** daily and hourly scopes are in the adapter and JSON, but have no layer toggles in the chart. The interpretation layer covers general palace, star, brightness, borrowing and transformation rules, not combination-specific readings (格局).
+* **Deferred (P2):** a full palace-stem flight graph beyond the existing `mutagedPlaces()` view, 自化 analysis, multi-school comparison, a traditional-rule knowledge graph, rule-conflict detection, a formal inference engine, an optional AI interpretation benchmark and statistical validation.
+* **Calculation limits:** values are only as correct as iztro 2.6.5 under the selected conventions. There is no true-solar-time correction. The `birthday` age divide uses the lunar birthday, which is iztro's behaviour.
+
 ### Deferred (P2 roadmap)
 * 3-D hypercube visualisation
 * Multiple traditional rule configurations side by side (diff two schools on one input)

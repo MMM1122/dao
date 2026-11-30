@@ -36,7 +36,10 @@ export interface RuntimeSnapshot {
   solarDate: string;
   lunarDate: string;
   nominalAge: number;
+  /** selected date is earlier than the solar birth date (checked here; iztro does not reject it) */
   beforeBirth: boolean;
+  /** iztro reports 童限 (childhood period) rather than a formal decadal period */
+  childhood: boolean;
   layers: Record<LayerId, LayerSnapshot>;
 }
 
@@ -48,6 +51,10 @@ function natalPalaceOfStar(bundle: ChartBundle, star: string): number | null {
 }
 
 const YMD = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const normYMD = (s: string) => {
+  const m = YMD.exec(s);
+  return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : s;
+};
 
 export function isValidDate(date: string): boolean {
   const m = YMD.exec(date);
@@ -91,7 +98,8 @@ export function snapshot(bundle: ChartBundle, date: string, timeIndex = 0): Runt
     solarDate: hz.solarDate,
     lunarDate: hz.lunarDate,
     nominalAge: hz.age.nominalAge,
-    beforeBirth: hz.decadal.index < 0,
+    beforeBirth: `${+m[1]}-${String(+m[2]).padStart(2, "0")}-${String(+m[3]).padStart(2, "0")}` < normYMD(bundle.chart.solarDate),
+    childhood: hz.decadal.name === "童限",
     layers: { decadal: mk("decadal"), age: mk("age"), yearly: mk("yearly"), monthly: mk("monthly") },
   };
 }
@@ -146,7 +154,8 @@ export function logFor(prev: RuntimeSnapshot | null, next: RuntimeSnapshot): Log
     if (prev.date.slice(0, 4) !== next.date.slice(0, 4)) out.push({ tag: "TICK", text: `Selected calendar year changed ${prev.date.slice(0, 4)} → ${next.date.slice(0, 4)}` });
     if (prev.date.slice(0, 7) !== next.date.slice(0, 7)) out.push({ tag: "TICK", text: `Selected month changed → ${next.date.slice(0, 7)}` });
   }
-  if (next.beforeBirth) out.push({ tag: "WARN", text: "Selected date precedes the decadal sequence (before birth); period values are as returned by iztro" });
+  if (next.beforeBirth) out.push({ tag: "WARN", text: "Selected date is before the birth date; period values are not meaningful" });
+  else if (next.childhood) out.push({ tag: "UPDATE", text: "Childhood period (童限): before the first formal decadal period" });
   out.push({ tag: "UPDATE", text: `Annual symbolic context calculated: ${next.layers.yearly.heavenlyStem}${next.layers.yearly.earthlyBranch} · nominal age ${next.nominalAge}` });
   if (prev) {
     const d = diffSnapshots(prev, next);

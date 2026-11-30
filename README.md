@@ -21,7 +21,7 @@ show that it can predict anything.
 | `/` | Landing | Interactive observatory: 64 hexagrams, 12 palaces, 5 elements, observer node, time rings |
 | `/lab/iching` | **Yi Engine** 易 | 64 hexagrams as a 6-bit state space; changing lines = bit flips; Q6 hypercube (64 nodes / 192 edges); BFS shortest paths; three-coin cast; Explorer / Graph / Algorithm modes; undo, history, search |
 | `/lab/wuxing` | **Wu Xing Dynamics** 五行 | Signed digraph (generating / overcoming) plus a bounded RK4-integrated ODE; presets, shocks, interaction matrix, Jacobian eigenvalues, equilibrium classification, logs, CSV export |
-| `/lab/ziwei` | **Zi Wei Compiler** 紫微 | Real charts from **iztro 2.6.5**; 4×4 palace chart; compilation trace (unavailable intermediates are labelled, never invented); palace inspector; System Architecture view; Developer JSON |
+| `/lab/ziwei` | **Zi Wei Lab V2** 紫微 | A DevTools-style multi-layer workspace built on **iztro 2.6.5**. It has a layer manager with presets, and natal, decadal, small-limit, yearly and monthly scopes with animated palace remapping. Also: a life timeline (虚岁/周岁, 童限), a 7-tab palace inspector, a 四化 explorer and matrix, a decadal explorer, a comparison diff, a rule-traced reading report, a star encyclopedia, guided lessons and a runtime debugger. See [`docs/ZIWEI_V2.md`](docs/ZIWEI_V2.md) |
 | `/lab/runtime` | **Life Runtime** 运限 | Decadal / small-limit / yearly / monthly layers from iztro `horoscope()`; timeline playback; Traditional / Debugger / Comparison views; structured diffs and event log |
 | `/lab/agency` | **Free Will Sandbox** 自由意志 | Seeded agent model `S(t+1)=F(S,E,A,noise)`; parallel lives under shared shocks; counterfactual replay; Monte Carlo with percentiles; sensitivity sweeps; ε-greedy meta-learner |
 | `/lab/cognition` | **Cognition Lab** 认知 | Barnum/Forer interpretation demo, fate-vs-agency framing experiment with random assignment, performative-prediction simulator, local research dashboard with CSV export |
@@ -110,6 +110,7 @@ for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — structure, data flow, five-layer analogy
 * [`docs/MATH.md`](docs/MATH.md) — **mathematical models**: every equation, weight and algorithm (rendered LaTeX)
 * [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — traditional calculation conventions, bit order, source attribution
+* [`docs/ZIWEI_V2.md`](docs/ZIWEI_V2.md) — Zi Wei chart adapter, calendar and age conventions, interpretation rules and their attribution
 * [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Vercel and self-hosting
 * [`docs/LIMITATIONS_AND_ROADMAP.md`](docs/LIMITATIONS_AND_ROADMAP.md) — known limitations, deferred work, roadmap
 * [`examples/fictional-configs.json`](examples/fictional-configs.json) — fictional inputs for every lab
@@ -120,9 +121,9 @@ for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every
 |---|---|
 | `npm run lint` | 0 errors, 0 warnings |
 | `npm run typecheck` | 0 errors |
-| `npm run test` | 5 files, 69 tests passed |
+| `npm run test` | 7 files, 103 tests passed |
 | `npm run build` | all 10 routes statically pre-rendered |
-| `npm run test:e2e` | 12 passed (11 desktop flows + 1 mobile responsive sweep) |
+| `npm run test:e2e` | 23 passed (22 desktop flows, including 11 for Zi Wei V2, plus 1 mobile responsive sweep) |
 
 ## Disclaimer
 

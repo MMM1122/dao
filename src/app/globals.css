@@ -26,6 +26,11 @@
   --s4: #3f6f8a;
   --s5: #7f8c12;
   --s6: #7d5c8c;
+  /* four transformations (light) */
+  --m-lu: #5d7f52;
+  --m-quan: #8f7637;
+  --m-ke: #4f6f8f;
+  --m-ji: #a0573f;
 }
 
 .dark {
@@ -50,6 +55,11 @@
   --s4: #6f94a8;
   --s5: #dde875;
   --s6: #a58bb0;
+  /* four transformations (dark) — muted green, gold, blue, terracotta */
+  --m-lu: #8fb07f;
+  --m-quan: #c8ae6c;
+  --m-ke: #86a6c4;
+  --m-ji: #c98468;
 }
 
 @theme inline {

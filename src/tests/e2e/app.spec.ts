@@ -94,15 +94,17 @@ test.describe("Wu Xing", () => {
 test.describe("Zi Wei & Runtime", () => {
   test("demo chart renders; new chart compiles; invalid date errors", async ({ page }) => {
     await page.goto("/lab/ziwei");
-    await expect(page.getByTestId("palace-chart")).toBeVisible();
-    await expect(page.locator('[data-testid^="palace-"][data-testid$="0"]').first()).toBeVisible();
+    await expect(page.getByTestId("chart-v2")).toBeVisible();
+    await page.getByTestId("bottom-tabs").getByRole("tab", { name: /规则追踪|Rule trace/ }).click();
     await expect(page.getByTestId("zw-trace")).toContainText("火六局");
+    await page.getByTestId("zw-toggle-input").click();
     await page.getByTestId("zw-date").fill("2001-03-04");
     await page.getByTestId("zw-hour").selectOption("3");
     await page.getByTestId("zw-compile").click();
-    await expect(page.getByTestId("palace-chart")).toContainText("2001-3-4");
-    await page.getByTestId("zw-view").getByRole("tab").nth(1).click();
+    await expect(page.getByTestId("ziwei-workspace")).toContainText("2001-03-04");
+    await page.getByTestId("view-switch").getByRole("tab").nth(2).click();
     await expect(page.getByTestId("architecture-graph")).toBeVisible();
+    await page.getByTestId("zw-toggle-input").click();
     await page.getByTestId("zw-date").fill("2001-02-30");
     await page.getByTestId("zw-compile").click();
     await expect(page.getByTestId("zw-error")).toBeVisible();

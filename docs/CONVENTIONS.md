@@ -32,6 +32,8 @@ All chart and period computation is delegated to **[iztro](https://github.com/Sy
 * API used: `astro.withOptions({ type, dateStr, timeIndex, gender, isLeapMonth, fixLeap, language, config })`,
   `astrolabe.horoscope(date, timeIndex)`, `decadalList()`, `palace(i).mutagedPlaces()`, `surroundedPalaces(i)`.
 
+For the V2 workspace's age and calendar handling (虚岁 vs 周岁, 童限, Lunar New Year and 立春 boundaries, the lunar-birthday `ageDivide`), see [`ZIWEI_V2.md`](ZIWEI_V2.md#2-calendar-and-age-conventions).
+
 ### Input interpretation
 
 | Topic | Behaviour in this app |

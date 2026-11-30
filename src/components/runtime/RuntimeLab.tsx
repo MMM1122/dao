@@ -277,7 +277,8 @@ export function RuntimeLab() {
           </div>
           <div className="space-y-3">
             {activeLayers.map((l) => layerCard(snap, l))}
-            {snap.beforeBirth && <p className="text-xs text-danger">{t("选定日期早于起运，iztro 返回的大限索引为 −1。", "Date precedes the first decadal period; iztro returns index −1.")}</p>}
+            {snap.beforeBirth && <p className="text-xs text-danger">{t("选定日期早于出生日期，运限数据不适用。", "The selected date is before birth; period data does not apply.")}</p>}
+            {!snap.beforeBirth && snap.childhood && <p className="text-xs text-gold">{t("童限：尚未进入第一个正式大限。“大限”层显示的是 iztro 的童限宫位。", "Childhood period (童限): before the first formal decade. The decadal layer shows iztro's childhood-period palace.")}</p>}
           </div>
         </div>
       )}
