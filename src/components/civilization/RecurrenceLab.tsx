@@ -12,7 +12,7 @@ import { extractSeries, qualitySummary } from "@/lib/engines/civilization/valida
 import { STATE_KEYS, STATE_LABELS, type StateKey } from "@/lib/engines/civilization/types";
 import { downloadText, stamp } from "@/lib/storage/export";
 import { CivShell, Note, Table, NumberInput, f2, pct } from "./common";
-import { morletCWT } from "@/lib/engines/civilization/wavelet";
+import { morletCWT, waveletSignificance } from "@/lib/engines/civilization/wavelet";
 
 type Source = "synthetic" | "simulation" | "dataset";
 
@@ -184,6 +184,7 @@ function PhasePlot({ X }: { X: number[][] }) {
 function WaveletPanel({ xs, label }: { xs: number[]; label: string }) {
   const { t } = useT();
   const res = useMemo(() => morletCWT(xs), [xs]);
+  const sig = useMemo(() => (res.constant ? null : waveletSignificance(xs, res)), [xs, res]);
   const ref = useRef<HTMLCanvasElement>(null);
   const n = xs.length, S = res.periods.length;
   useEffect(() => {
@@ -194,7 +195,7 @@ function WaveletPanel({ xs, label }: { xs: number[]; label: string }) {
     if (!ctx) return;
     const css = getComputedStyle(document.documentElement);
     const hex = (v: string, fb: [number, number, number]) => { const m = css.getPropertyValue(v).trim().match(/^#([0-9a-f]{6})$/i); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) as [number, number, number] : fb; };
-    const lo = hex("--bg", [16, 21, 16]), hi = hex("--gold", [184, 163, 106]), top = hex("--lemon", [221, 232, 117]);
+    const lo = hex("--bg", [16, 21, 16]), hi = hex("--gold", [184, 163, 106]), top = hex("--lemon", [221, 232, 117]), line = hex("--text", [229, 232, 221]);
     let max = 0;
     for (const row of res.power) for (const v of row) max = Math.max(max, v);
     const img = ctx.createImageData(n, S);
@@ -203,10 +204,15 @@ function WaveletPanel({ xs, label }: { xs: number[]; label: string }) {
       const c = v < 0.7 ? lo.map((a, q) => a + (hi[q] - a) * (v / 0.7)) : hi.map((a, q) => a + (top[q] - a) * ((v - 0.7) / 0.3));
       const outside = res.periods[j] > res.coi[i];
       const k = ((S - 1 - j) * n + i) * 4; // long periods at the top
-      img.data[k] = outside ? c[0] * 0.35 + lo[0] * 0.65 : c[0]; img.data[k + 1] = outside ? c[1] * 0.35 + lo[1] * 0.65 : c[1]; img.data[k + 2] = outside ? c[2] * 0.35 + lo[2] * 0.65 : c[2]; img.data[k + 3] = 255;
+      const sg = sig?.significant;
+      // 95 % contour: a significant pixel with a non-significant 4-neighbour
+      const edge = !!sg && sg[j][i] && ((j > 0 && !sg[j - 1][i]) || (j < S - 1 && !sg[j + 1][i]) || (i > 0 && !sg[j][i - 1]) || (i < n - 1 && !sg[j][i + 1]));
+      const col = edge ? line : c;
+      const dim = outside && !edge;
+      img.data[k] = dim ? col[0] * 0.35 + lo[0] * 0.65 : col[0]; img.data[k + 1] = dim ? col[1] * 0.35 + lo[1] * 0.65 : col[1]; img.data[k + 2] = dim ? col[2] * 0.35 + lo[2] * 0.65 : col[2]; img.data[k + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-  }, [res, n, S]);
+  }, [res, sig, n, S]);
   const peaks = res.global.map((g, j) => ({ g, p: res.periods[j], j })).filter((x) => x.j > 0 && x.j < S - 1 && x.g >= res.global[x.j - 1] && x.g >= res.global[x.j + 1]).sort((a, b) => b.g - a.g).slice(0, 3);
   return (
     <Panel kicker="WAVELET (P1)" title={t("Morlet 小波时频图", "Morlet wavelet scalogram")}>
@@ -218,11 +224,12 @@ function WaveletPanel({ xs, label }: { xs: number[]; label: string }) {
                 <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[9px] text-ink2"><span>{res.periods[S - 1]?.toFixed(0)}</span><span>{res.periods[Math.floor(S / 2)]?.toFixed(0)}</span><span>{res.periods[0]?.toFixed(1)}</span></div>
                 <canvas ref={ref} className="h-56 w-full border border-line [image-rendering:pixelated]" role="img" aria-label={t(`${label} 的小波功率：横轴为时间，纵轴为周期（对数），暗区为边缘效应影响区`, `Wavelet power of ${label}: x = time, y = period (log scale); dimmed area is affected by edge effects`)} data-testid="wavelet-canvas" />
               </div>
-              <p className="mt-1 text-[10px] text-ink2">{t("纵轴：周期（时间单位，对数刻度，上长下短）· 亮 = 高功率 · 暗区 = 影响锥之外（边缘效应）", "y: period (time units, log scale, long at top) · bright = high power · dimmed = outside the cone of influence (edge effects)")}</p>
+              <p className="mt-1 text-[10px] text-ink2">{t("纵轴：周期（时间单位，对数刻度，上长下短）· 亮 = 高功率 · 浅色轮廓 = 95% 红噪声水平 · 暗区 = 影响锥之外（边缘效应）", "y: period (time units, log scale, long at top) · bright = high power · light contour = 95 % red-noise level · dimmed = outside the cone of influence (edge effects)")}</p>
             </div>
             <div className="text-xs">
-              <Table dense testId="wavelet-peaks" head={[t("全局谱峰值周期", "Global-spectrum peak period"), t("平均功率/σ²", "Mean power/σ²")]} rows={peaks.map((x) => [f2(x.p, 1), f2(x.g, 2)])} />
-              <p className="mt-2 text-[11px] leading-relaxed text-ink2">{t("Morlet 小波 ω₀ = 6，按方差归一化（Torrence & Compo 1998）。只显示周期在何时较强；没有做红噪声显著性检验，周期性的视觉印象不等于确定性周期。", "Morlet wavelet, ω₀ = 6, normalized by variance (Torrence & Compo 1998). It shows when periodic power is strong; no red-noise significance test is performed, and a visual impression of periodicity is not a deterministic cycle.")}</p>
+              <Table dense testId="wavelet-peaks" head={[t("全局谱峰值周期", "Global-spectrum peak period"), t("平均功率/σ²", "Mean power/σ²"), t("红噪声 95%", "Red noise 95%")]} rows={peaks.map((x) => [f2(x.p, 1), f2(x.g, 2), sig ? (x.g >= sig.globalThreshold[x.j] ? t("超过", "exceeds") : t("未超过", "below")) : "—"])} />
+              {sig && <p className="mt-1 font-mono text-[10px] text-ink2" data-testid="wavelet-alpha">AR(1) α = {sig.alpha.toFixed(3)}</p>}
+              <p className="mt-2 text-[11px] leading-relaxed text-ink2">{t("Morlet 小波 ω₀ = 6，按方差归一化（Torrence & Compo 1998）。浅色轮廓 = 相对 AR(1) 红噪声背景的逐点 95% 水平（χ²₂）。逐点检验在大量点上约有 5% 会偶然超过，因此轮廓不是对“存在周期”的整体证明，更不是确定性周期。", "Morlet wavelet, ω₀ = 6, normalized by variance (Torrence & Compo 1998). Light contour = pointwise 95 % level against an AR(1) red-noise background (χ²₂). Across many points about 5 % exceed it by chance, so the contour is not overall proof of a cycle, let alone a deterministic one.")}</p>
             </div>
           </div>
         )}

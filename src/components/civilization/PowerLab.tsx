@@ -9,6 +9,10 @@ import { useCiv, useTrajectory } from "@/stores/civilization";
 import { powerMetrics, normalizeStakeholders, POWER_RATES } from "@/lib/engines/civilization/power";
 import { POWER_DIMS, POWER_LABELS, POLICY_KEYS, POLICY_LABELS, type Stakeholder, type FeedbackSwitches } from "@/lib/engines/civilization/types";
 import { CivShell, Note, Table, Toggle, f2, pct } from "./common";
+import { votingPower, MAX_PLAYERS } from "@/lib/engines/civilization/coalitions";
+import { decisionWeights } from "@/lib/engines/civilization/governance";
+import { effectiveInfluence } from "@/lib/engines/civilization/power";
+import { MECHANISM_LABELS } from "@/lib/engines/civilization/types";
 import { PowerArchitecture } from "./Dashboard";
 
 const FEEDBACK_INFO: Record<keyof FeedbackSwitches, { zh: string; en: string; dir: "+" | "−" | "±" }> = {
@@ -123,6 +127,7 @@ export function PowerLab() {
               <div className="p-3"><Bars data={baData} xKey="name" height={220} label="before after" series={[{ key: "before", label: "t = 0" }, { key: "after", label: `t = ${tr.ticks.length}` }]} /></div>
             </Panel>
           </div>
+          <CoalitionPanel />
           <Panel kicker="FEEDBACK" title={t("权力积累与抵消机制（可开关）", "Power accumulation & counteracting mechanisms (switchable)")}>
             <div className="grid gap-2 p-3 md:grid-cols-2">
               {(Object.keys(FEEDBACK_INFO) as (keyof FeedbackSwitches)[]).map((k) => (
@@ -160,5 +165,47 @@ function FlowDiagram({ left, right, labels }: { left: number[]; right: number[];
       <text x={87} y={H - 2} textAnchor="middle" fontSize="9" fill="var(--text2)">{t("资源", "resources")}</text>
       <text x={273} y={H - 2} textAnchor="middle" fontSize="9" fill="var(--text2)">{t("影响力", "influence")}</text>
     </svg>
+  );
+}
+
+type WeightSource = "population" | "mechanism" | "influence" | "resources";
+
+/** Coalitions & voting power (P2 item): nominal weights vs the power to change outcomes. */
+function CoalitionPanel() {
+  const { t, p } = useT();
+  const { config } = useCiv();
+  const sh = config.stakeholders;
+  const [source, setSource] = useState<WeightSource>("population");
+  const [quota, setQuota] = useState(0.5);
+  const N = normalizeStakeholders(sh);
+  const weights = source === "population" ? N.pop : source === "resources" ? N.res : source === "influence" ? effectiveInfluence(N.dims, config.powerWeights).influence : decisionWeights(sh, config.governance.mechanism, config.powerWeights, config.governance.hybrid).weights;
+  const name = (i: number) => p({ zh: sh[i].name, en: sh[i].nameEn ?? sh[i].name });
+  if (sh.length > MAX_PLAYERS) return <Panel kicker="COALITIONS" title={t("联盟与投票权力", "Coalitions & voting power")}><div className="p-3"><Note kind="warn">{t(`精确计算最多支持 ${MAX_PLAYERS} 个群体。`, `Exact computation supports at most ${MAX_PLAYERS} groups.`)}</Note></div></Panel>;
+  const v = votingPower(weights, quota);
+  const data = sh.map((_, i) => ({ name: name(i).slice(0, 8), weight: +v.weightShares[i].toFixed(4), banzhaf: +v.banzhaf[i].toFixed(4), shapley: +v.shapleyShubik[i].toFixed(4) }));
+  return (
+    <Panel kicker="COALITIONS · P2" title={t("联盟与投票权力：权重 ≠ 权力", "Coalitions & voting power: weight ≠ power")}>
+      <div className="space-y-3 p-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Select label={t("投票权重来源", "Voting weights from")} value={source} onChange={setSource} testId="coal-source" options={[
+            { value: "population", label: t("人口份额", "Population shares") },
+            { value: "mechanism", label: `${t("当前决策机制", "Current decision mechanism")} (${p(MECHANISM_LABELS[config.governance.mechanism])})` },
+            { value: "influence", label: t("有效影响力", "Effective influence") },
+            { value: "resources", label: t("资源份额", "Resource shares") },
+          ]} />
+          <Slider label={t("通过门槛 q（权重份额需 > q）", "Quota q (weight share must exceed q)")} value={quota} min={0.5} max={0.95} step={0.01} onChange={setQuota} testId="coal-quota" />
+        </div>
+        <Bars data={data} xKey="name" height={220} label="voting power" series={[{ key: "weight", label: t("权重份额", "Weight share") }, { key: "banzhaf", label: "Banzhaf" }, { key: "shapley", label: "Shapley–Shubik" }]} />
+        <Table testId="coal-table" dense head={[t("群体", "Group"), t("权重份额", "Weight share"), t("关键票次数", "Swings"), "Banzhaf", "Shapley–Shubik", t("角色", "Role")]}
+          rows={sh.map((_, i) => [name(i), pct(v.weightShares[i]), v.swings[i], pct(v.banzhaf[i]), pct(v.shapleyShubik[i]), v.dictator === i ? t("独裁者", "dictator") : v.dummies.includes(i) ? t("虚设（从不关键）", "dummy (never pivotal)") : "—"])} />
+        <div className="text-xs text-ink2">
+          <div>{t("获胜联盟数：", "Winning coalitions: ")}<span className="font-mono text-ink">{v.winningCount}</span> / {1 << sh.length} · {t("最小获胜联盟：", "Minimal winning coalitions: ")}</div>
+          <ul className="mt-1 max-h-36 space-y-0.5 overflow-y-auto font-mono text-[11px]" data-testid="coal-mwc">
+            {v.minimalWinning.map((c, k) => <li key={k}>{"{"}{c.map(name).join(", ")}{"}"}</li>)}
+          </ul>
+        </div>
+        <Note>{t("Banzhaf 指数数一个群体有多少次能把输的联盟变成赢的联盟；Shapley–Shubik 指数是在所有加入顺序中它恰好成为关键一票的比例。权重份额相近的群体可能权力完全不同：权重超过门槛者成为独裁者，其他群体则成为虚设。这是关于形式投票规则的计算，不描述真实政治中的结盟、谈判或忠诚。", "The Banzhaf index counts how often a group turns a losing coalition into a winning one; the Shapley–Shubik index is the share of joining orders in which it casts the pivotal vote. Groups with similar weights can hold very different power: a group above the quota becomes a dictator and the others become dummies. This computes formal voting rules only; it does not describe real coalition-building, negotiation or loyalty.")}</Note>
+      </div>
+    </Panel>
   );
 }

@@ -1,19 +1,20 @@
 /// <reference lib="webworker" />
 /**
- * Simulation worker: executes jobs from jobs.ts off the main thread, yielding between
- * chunks so a newer job supersedes an older one. Pure computation — no network, no storage.
+ * Simulation worker: executes jobs from jobs.ts off the main thread, yielding between chunks.
+ * Each calling view has its own channel: a newer job on the same channel supersedes the older
+ * one, while jobs on different channels run interleaved. Pure computation — no network, no storage.
  */
 import { runJob, type Job } from "./jobs";
 
-let current = 0;
+const latest = new Map<number, number>(); // channel → newest job id
 const post = (m: unknown) => (self as unknown as Worker).postMessage(m);
 
-self.onmessage = (e: MessageEvent<{ id: number; job: Job }>) => {
-  const { id, job } = e.data;
-  current = id;
+self.onmessage = (e: MessageEvent<{ id: number; channel: number; job: Job }>) => {
+  const { id, channel, job } = e.data;
+  latest.set(channel, id);
   const gen = runJob(job);
   const step = () => {
-    if (current !== id) return;
+    if (latest.get(channel) !== id) return;
     const t0 = performance.now();
     let r = gen.next();
     while (!r.done && performance.now() - t0 < 40) { post({ id, type: "progress", ...r.value }); r = gen.next(); }

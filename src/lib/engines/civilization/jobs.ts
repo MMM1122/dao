@@ -4,13 +4,34 @@
  * structured-clone-friendly result, so both execution modes produce identical results.
  */
 import { simulate, cloneConfig, generateExogenous, monteCarloRun, mcSeed, MAX_MC_RUNS, type SimConfig, type Intervention, type MCRun } from "./dynamics";
-import { runBranches } from "./counterfactual";
+import { runBranches, oneAtATime } from "./counterfactual";
 import { objectives, stakeholderUtility } from "./evaluation";
 import { quantileSorted } from "./statistics";
 import { MECHANISMS, POLICY_KEYS, type CivilizationState, type Mechanism, type PolicyKey, type StateKey } from "./types";
 import type { Objective } from "./governance";
 
+/** Society-B changes for the AI two-society experiment, as plain data (worker-safe). */
+export interface SocietyBSpec { ownership: number; dividend: number; infoAccessAdd: number; mechanism: Mechanism }
+export type FactorId = "ownership" | "dividend" | "info" | "gov";
+export const FACTOR_IDS: FactorId[] = ["ownership", "dividend", "info", "gov"];
+
+/** Apply one factor of society B to a configuration (mutates and returns the clone it is given). */
+export function applyFactor(c: SimConfig, b: SocietyBSpec, f: FactorId): SimConfig {
+  if (f === "ownership") c.ai.ownershipConcentration = b.ownership;
+  if (f === "dividend") c.distribution.aiDividend = b.dividend;
+  if (f === "info") {
+    c.ai.knowledgeAccessibility = Math.min(1, c.ai.knowledgeAccessibility + b.infoAccessAdd);
+    c.stakeholders = c.stakeholders.map((s) => ({ ...s, informationAccess: Math.min(1, s.informationAccess + b.infoAccessAdd) }));
+  }
+  if (f === "gov") c.governance.mechanism = b.mechanism;
+  return c;
+}
+export const makeSocietyB = (a: SimConfig, b: SocietyBSpec) => FACTOR_IDS.reduce((c, f) => applyFactor(c, b, f), cloneConfig(a));
+
+export interface AttributionResult { base: number; each: { id: FactorId; effect: number }[]; joint: number; interaction: number }
+
 export type Job =
+  | { kind: "attribution"; a: SimConfig; b: SocietyBSpec; key: StateKey }
   | { kind: "mc"; config: SimConfig; runs: number; key: StateKey }
   | { kind: "govCompare"; config: SimConfig }
   | { kind: "seedDiff"; a: SimConfig; b: SimConfig; key: StateKey; runs: number }
@@ -19,7 +40,7 @@ export type Job =
 export interface Progress { done: number; total: number }
 export interface DiffSummary { diffs: number[]; mean: number; p05: number; p50: number; p95: number; positive: number; negative: number; runs: number }
 export interface GovRun { mechanism: Mechanism; states: CivilizationState[]; policy0: Record<PolicyKey, number> | null; objectives: Record<Objective, number>; utility: number[]; error?: string }
-export type JobResult<J extends Job> = J["kind"] extends "mc" ? MCRun[] : J["kind"] extends "govCompare" ? GovRun[] : DiffSummary;
+export type JobResult<J extends Job> = J["kind"] extends "mc" ? MCRun[] : J["kind"] extends "govCompare" ? GovRun[] : J["kind"] extends "attribution" ? AttributionResult : DiffSummary;
 
 const clampRuns = (n: number, max = MAX_MC_RUNS) => Math.min(Math.max(1, Math.round(n)), max);
 
@@ -32,6 +53,12 @@ const meanOf = (states: CivilizationState[], key: StateKey, from = 0) => { const
 
 export function* runJob(job: Job): Generator<Progress, unknown, void> {
   switch (job.kind) {
+    case "attribution": {
+      yield { done: 0, total: 1 };
+      const r = oneAtATime(job.a, FACTOR_IDS.map((f) => ({ id: f, label: f, apply: (c: SimConfig) => applyFactor(c, job.b, f) })), job.key);
+      yield { done: 1, total: 1 };
+      return { base: r.base, each: r.each.map((e) => ({ id: e.id as FactorId, effect: e.effect })), joint: r.joint, interaction: r.interaction } satisfies AttributionResult;
+    }
     case "mc": {
       const n = clampRuns(job.runs);
       const out: MCRun[] = [];

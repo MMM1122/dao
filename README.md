@@ -25,7 +25,7 @@ show that it can predict anything.
 | `/lab/runtime` | **Life Runtime** 运限 | Decadal / small-limit / yearly / monthly layers from iztro `horoscope()`; timeline playback; Traditional / Debugger / Comparison views; structured diffs and event log |
 | `/lab/agency` | **Free Will Sandbox** 自由意志 | Seeded agent model `S(t+1)=F(S,E,A,noise)`; parallel lives under shared shocks; counterfactual replay; Monte Carlo with percentiles; sensitivity sweeps; ε-greedy meta-learner |
 | `/lab/cognition` | **Cognition Lab** 认知 | Barnum/Forer interpretation demo, fate-vs-agency framing experiment with random assignment, performative-prediction simulator, local research dashboard with CSV export |
-| `/lab/civilization` | **Civilization Runtime** 文明运行时 | 11 sub-routes. One integrated, seeded civilization simulation (14 indices, 12-stage tick) fed by power (5 dimensions, HHI/Gini, switchable feedback), governance (5 mechanisms, agenda filtering, constraints, multi-objective evaluation), information access and an AI economy. Also: Control Panel with debugger and logs, evolution models and civilization memory, Wu Xing-inspired feedback network, information diffusion and agenda-setting experiment, AI two-society experiment, recurrence plots, local CSV import with comparison, counterfactual branches, research workspace and encyclopedia. Also: Nash-bargaining negotiation, change-point detection, Morlet wavelet scalogram, optional tick-by-tick information-network coupling, heavy jobs in a shared Web Worker, and a configuration saved in the browser. See [`docs/CIVILIZATION.md`](docs/CIVILIZATION.md) |
+| `/lab/civilization` | **Civilization Runtime** 文明运行时 | 11 sub-routes. One integrated, seeded civilization simulation (14 indices, 12-stage tick) fed by power (5 dimensions, HHI/Gini, switchable feedback), governance (5 mechanisms, agenda filtering, constraints, multi-objective evaluation), information access and an AI economy. Also: Control Panel with debugger and logs, evolution models and civilization memory, Wu Xing-inspired feedback network, information diffusion and agenda-setting experiment, AI two-society experiment, recurrence plots, local CSV import with comparison, counterfactual branches, research workspace and encyclopedia. Also: Nash-bargaining negotiation, voting-power indices (Banzhaf, Shapley–Shubik), change-point detection, Morlet wavelet scalogram with red-noise significance, optional tick-by-tick information-network coupling, heavy jobs in a shared Web Worker, and a configuration saved in the browser. See [`docs/CIVILIZATION.md`](docs/CIVILIZATION.md) |
 | `/notebook` | Notebook | Browser-local entries: search, edit, delete, JSON/CSV export, clear all |
 | `/about` | Method | Philosophy, methodology, epistemic labels, glossary, limitations, references |
 
@@ -124,9 +124,9 @@ for the graphs · Zustand · iztro 2.6.5 (pinned) · Vitest · Playwright. Every
 |---|---|
 | `npm run lint` | 0 errors, 0 warnings |
 | `npm run typecheck` | 0 errors |
-| `npm run test` | 15 files, 161 tests passed |
+| `npm run test` | 16 files, 168 tests passed |
 | `npm run build` | all 21 app routes statically pre-rendered |
-| `npm run test:e2e` | 41 passed (40 desktop flows, including 11 for Zi Wei V2 and 18 for Civilization Runtime, plus 1 mobile responsive sweep) |
+| `npm run test:e2e` | 44 passed (43 desktop flows, including 11 for Zi Wei V2 and 21 for Civilization Runtime, plus 1 mobile responsive sweep) |
 
 ## Disclaimer
 

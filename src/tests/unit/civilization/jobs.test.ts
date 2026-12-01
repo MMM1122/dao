@@ -37,3 +37,22 @@ describe("simulation jobs (worker and fallback share these)", () => {
     job.diffs.forEach((d, i) => expect(d).toBeCloseTo(direct.diffs[i], 12));
   });
 });
+
+import { applyFactor, makeSocietyB, FACTOR_IDS } from "@/lib/engines/civilization/jobs";
+import { oneAtATime } from "@/lib/engines/civilization/counterfactual";
+
+describe("AI attribution job", () => {
+  it("equals the direct one-at-a-time attribution and its joint effect uses all four factors", () => {
+    const c = cfg();
+    const b = { ownership: 0.2, dividend: 0.5, infoAccessAdd: 0.2, mechanism: "equal" as const };
+    const job = runJobSync({ kind: "attribution", a: c, b, key: "inequality" });
+    const direct = oneAtATime(c, FACTOR_IDS.map((f) => ({ id: f, label: f, apply: (x: typeof c) => applyFactor(x, b, f) })), "inequality");
+    expect(job.joint).toBeCloseTo(direct.joint, 12);
+    job.each.forEach((e, i) => expect(e.effect).toBeCloseTo(direct.each[i].effect, 12));
+    const B = makeSocietyB(c, b);
+    expect(B.ai.ownershipConcentration).toBe(0.2);
+    expect(B.distribution.aiDividend).toBe(0.5);
+    expect(B.governance.mechanism).toBe("equal");
+    expect(c.governance.mechanism).toBe("population"); // A untouched
+  });
+});

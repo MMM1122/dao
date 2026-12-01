@@ -7,31 +7,19 @@ import { TimeSeries, Bars } from "@/components/charts";
 import { SaveToNotebook } from "@/components/layout/LabShell";
 import { useCiv, useTrajectory } from "@/stores/civilization";
 import { simulate, generateExogenous, cloneConfig, type SimConfig } from "@/lib/engines/civilization/dynamics";
-import { oneAtATime } from "@/lib/engines/civilization/counterfactual";
 import { AI_PRESETS } from "@/lib/engines/civilization/aiEconomy";
 import { AI_KEYS, AI_LABELS, MECHANISMS, MECHANISM_LABELS, STATE_KEYS, STATE_LABELS, type Mechanism, type StateKey } from "@/lib/engines/civilization/types";
 import { downloadCSV, stamp } from "@/lib/storage/export";
 import { CivShell, Note, Table, JobStatus, f2 } from "./common";
 import { useSimJob } from "./useSimJob";
-
-interface BSpec { ownership: number; dividend: number; infoAccessAdd: number; mechanism: Mechanism }
-
-function makeB(a: SimConfig, b: BSpec): SimConfig {
-  const c = cloneConfig(a);
-  c.ai.ownershipConcentration = b.ownership;
-  c.distribution.aiDividend = b.dividend;
-  c.ai.knowledgeAccessibility = Math.min(1, c.ai.knowledgeAccessibility + b.infoAccessAdd);
-  c.stakeholders = c.stakeholders.map((s) => ({ ...s, informationAccess: Math.min(1, s.informationAccess + b.infoAccessAdd) }));
-  c.governance.mechanism = b.mechanism;
-  return c;
-}
+import { makeSocietyB, type SocietyBSpec, type FactorId } from "@/lib/engines/civilization/jobs";
 
 export function AILab() {
   const { t, p } = useT();
   const { config, setConfig } = useCiv();
   const tr = useTrajectory();
   const [step, setStep] = useState(50);
-  const [b, setB] = useState<BSpec>({ ownership: 0.2, dividend: 0.5, infoAccessAdd: 0.2, mechanism: "population" });
+  const [b, setB] = useState<SocietyBSpec>({ ownership: 0.2, dividend: 0.5, infoAccessAdd: 0.2, mechanism: "population" });
   const [key, setKey] = useState<StateKey>("inequality");
   const [runs, setRuns] = useState(20);
 
@@ -39,15 +27,13 @@ export function AILab() {
   const income = tr.ticks.map((tk) => ({ t: tk.t + 1, labor: tk.aiEconomy.laborIncome, capital: tk.aiEconomy.capitalIncome, revenue: tk.aiEconomy.publicRevenue, household: tk.aiEconomy.householdResources, output: tk.aiEconomy.totalOutput }));
   const tk = tr.ticks[Math.min(step, tr.ticks.length) - 1];
 
-  const B = useMemo(() => makeB(config, b), [config, b]);
+  const B = useMemo(() => makeSocietyB(config, b), [config, b]);
   const pair = useMemo(() => { const exo = generateExogenous(config.seed, config.steps); return { a: simulate(config, [], exo), b: simulate(B, [], exo) }; }, [config, B]);
   const pairData = pair.a.states.map((s, i) => ({ t: i, A: s[key], B: pair.b.states[i]?.[key] ?? null }));
-  const attribution = useMemo(() => oneAtATime(config, [
-    { id: "ownership", label: t("技术所有权", "Technology ownership"), apply: (c) => { c.ai.ownershipConcentration = b.ownership; return c; } },
-    { id: "dividend", label: t("收益分配（AI 红利）", "Distribution of gains (AI dividend)"), apply: (c) => { c.distribution.aiDividend = b.dividend; return c; } },
-    { id: "info", label: t("信息可及", "Information accessibility"), apply: (c) => makeB(c, { ownership: c.ai.ownershipConcentration, dividend: c.distribution.aiDividend, infoAccessAdd: b.infoAccessAdd, mechanism: c.governance.mechanism }) },
-    { id: "gov", label: t("治理机制", "Governance mechanism"), apply: (c) => { c.governance.mechanism = b.mechanism; return c; } },
-  ], key), [config, b, key, t]);
+  const attrJob = useSimJob({ kind: "attribution" as const, a: config, b, key });
+  const FACTOR_IDS_PLACEHOLDER: FactorId[] = ["ownership", "dividend", "info", "gov"];
+  const FACTOR_LABEL: Record<FactorId, string> = { ownership: t("技术所有权", "Technology ownership"), dividend: t("收益分配（AI 红利）", "Distribution of gains (AI dividend)"), info: t("信息可及", "Information accessibility"), gov: t("治理机制", "Governance mechanism") };
+  const attribution = attrJob.result ? { ...attrJob.result, each: attrJob.result.each.map((e) => ({ ...e, label: FACTOR_LABEL[e.id] })) } : null;
   const seedJob = useSimJob({ kind: "seedDiff" as const, a: config, b: B, key, runs });
   const seedDiff = seedJob.result ? { mean: seedJob.result.mean, p05: seedJob.result.p05, p95: seedJob.result.p95, pos: seedJob.result.positive, neg: seedJob.result.negative, n: seedJob.result.runs } : null;
 
@@ -119,11 +105,12 @@ export function AILab() {
               </div>
               <div className="min-w-0 space-y-3">
                 <TimeSeries data={pairData} xKey="t" yDomain={[0, 1]} height={220} label="A vs B" series={[{ key: "A", label: t("社会 A", "Society A") }, { key: "B", label: t("社会 B", "Society B") }]} />
-                <Bars data={[...attribution.each.map((e) => ({ name: e.label, effect: +e.effect.toFixed(5) })), { name: t("交互项", "interaction"), effect: +attribution.interaction.toFixed(5) }]} xKey="name" height={180} label="attribution" series={[{ key: "effect", label: t("对均值的影响", "Effect on mean") }]} />
+                {attribution && <Bars data={[...attribution.each.map((e) => ({ name: e.label, effect: +e.effect.toFixed(5) })), { name: t("交互项", "interaction"), effect: +attribution.interaction.toFixed(5) }]} xKey="name" height={180} label="attribution" series={[{ key: "effect", label: t("对均值的影响", "Effect on mean") }]} />}
+                <JobStatus testId="ai-attr-job" running={attrJob.running} done={attrJob.done} total={attrJob.total} mode={attrJob.mode} stale={attrJob.stale} />
                 <Table testId="ai-attribution" dense head={[t("来源", "Source"), t("均值差（B − A）", "Mean difference (B − A)")]} rows={[
-                  ...attribution.each.map((e) => [t("单独改变：", "Alone: ") + e.label, f2(e.effect, 4)]),
-                  [t("全部同时改变", "All together"), f2(attribution.joint, 4)],
-                  [t("因素间交互", "Interaction between factors"), f2(attribution.interaction, 4)],
+                  ...(attribution ? attribution.each.map((e) => [t("单独改变：", "Alone: ") + e.label, f2(e.effect, 4)]) : FACTOR_IDS_PLACEHOLDER.map((id) => [t("单独改变：", "Alone: ") + FACTOR_LABEL[id], "…"])),
+                  [t("全部同时改变", "All together"), attribution ? f2(attribution.joint, 4) : "…"],
+                  [t("因素间交互", "Interaction between factors"), attribution ? f2(attribution.interaction, 4) : "…"],
                   [t(`跨 ${seedDiff?.n ?? runs} 个种子：均值 [5%, 95%]`, `Across ${seedDiff?.n ?? runs} seeds: mean [5%, 95%]`), seedDiff ? `${f2(seedDiff.mean, 4)} [${f2(seedDiff.p05, 4)}, ${f2(seedDiff.p95, 4)}]` : "…"],
                   [t("符号一致性", "Sign consistency"), seedDiff ? `+${seedDiff.pos} / −${seedDiff.neg}` : "…"],
                 ]} />

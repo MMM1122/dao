@@ -10,6 +10,7 @@ interface State<R> { key: string; result: R | null; done: number; total: number;
 let shared: Worker | null = null;
 let failed = false;
 let nextId = 0;
+let nextChannel = 0;
 const listeners = new Map<number, (m: { type: string; done?: number; total?: number; result?: unknown; message?: string }) => void>();
 
 function getWorker(): Worker | null {
@@ -32,6 +33,7 @@ export function useSimJob<J extends Job>(job: J | null) {
   const reqKey = job ? JSON.stringify(job) : "";
   const [state, setState] = useState<State<JobResult<J>>>({ key: "", result: null, done: 0, total: 0, mode: "worker" });
   const jobRef = useRef(job);
+  const [channel] = useState(() => ++nextChannel); // one supersede channel per hook instance
   useEffect(() => { jobRef.current = job; });
 
   useEffect(() => {
@@ -52,9 +54,9 @@ export function useSimJob<J extends Job>(job: J | null) {
       else if (m.type === "result") { setState({ key: reqKey, result: m.result as JobResult<J>, done: m.total ?? 1, total: m.total ?? 1, mode: "worker" }); listeners.delete(id); }
       else { listeners.delete(id); runMain(); }
     });
-    w.postMessage({ id, job: j });
+    w.postMessage({ id, channel, job: j });
     return () => { cancelled = true; listeners.delete(id); };
-  }, [reqKey]);
+  }, [reqKey, channel]);
 
   const running = !!job && state.key !== reqKey;
   return { result: state.result, running, stale: running && state.result !== null, done: state.done, total: state.total, mode: state.mode };

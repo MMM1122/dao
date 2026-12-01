@@ -140,6 +140,16 @@ Metrics:
 
 Default stakeholders are seven **fictional, simplified groups**. Individuals within a group are not assumed to share preferences. Users can add, remove, rename and fully edit stakeholders.
 
+### Coalitions and voting power (first P2 item)
+
+This is a weighted voting game $`[q; w_1,\dots,w_n]`$: a coalition wins when its weight share exceeds $`q`$. Weights can come from population, from the current decision mechanism, from effective influence or from resources. The lab computes, exactly, over all $`2^n`$ coalitions ($`n \le 12`$):
+* normalized and raw **Banzhaf** indices (swings);
+* the **Shapley–Shubik** index $`\sum |S|!(n-|S|-1)!/n!`$ over pivotal positions;
+* minimal winning coalitions;
+* dictators and dummies.
+
+Tests check the textbook game [50; 50, 49, 1], which gives SS = (2/3, 1/6, 1/6) and Banzhaf = (0.6, 0.2, 0.2). Example: under a simple majority with population weights, the default "workers & citizens" group (75 %) is a dictator. Raising the quota changes this. These are formal voting rules only, not models of real coalition behaviour.
+
 ## 4. Governance (Module F)
 
 Mechanisms:
@@ -240,7 +250,12 @@ DET = share of recurrent off-diagonal points on diagonal lines of length ≥ 2
 * a cone of influence of $`(\text{fourier factor}/\sqrt2)\cdot d`$, where $`d`$ is the distance to the nearest edge, with values outside it dimmed;
 * global spectrum peaks.
 
-It is descriptive: no red-noise significance test.
+**Significance against red noise.** Following Torrence & Compo §4, the background is an AR(1) spectrum $`P = (1-\alpha^2)/(1+\alpha^2-2\alpha\cos(2\pi\delta t/\lambda))`$, with $`\alpha`$ the lag-1 autocorrelation.
+* The local 95 % level is $`P\,\chi^2_2(0.95)/2`$, drawn as a light contour.
+* The global-spectrum level is $`P\,\chi^2_\nu(0.95)/\nu`$ with $`\nu = 2\sqrt{1+(n\delta t/(2.32\,s))^2}`$.
+* χ² quantiles for non-integer ν come from the regularized incomplete gamma function, checked against reference values in tests.
+
+These are **pointwise** tests: about 5 % of points exceed the level by chance, so a contour is not proof of a cycle.
 
 ## 9. Historical data (Modules I, J)
 
@@ -290,7 +305,7 @@ Seed sensitivity reports the distribution of the post-intervention mean differen
 The workspace offers:
 * ten experiment questions, each with independent, dependent and control variables, assumptions, seed, sample size, outcome measure and limitations;
 * hypothesis and notes saved to the notebook (module `civilization`);
-* Monte Carlo over seeds (up to 100 runs), with mean, median, variance and percentiles, plus a histogram. Heavy jobs run in one shared **Web Worker** (`sim.worker.ts`) with progress reporting and a main-thread fallback. These jobs are this Monte Carlo, the governance comparison, the AI seed check and the counterfactual seed sensitivity. They are defined once in `jobs.ts`, so results are identical in both modes (tested);
+* Monte Carlo over seeds (up to 100 runs), with mean, median, variance and percentiles, plus a histogram. Heavy jobs run in one shared **Web Worker** (`sim.worker.ts`) with progress reporting and a main-thread fallback. These jobs are this Monte Carlo, the governance comparison, the AI seed check, the AI one-at-a-time attribution and the counterfactual seed sensitivity. Each view has its own channel, so a newer job replaces only that view's older job. They are defined once in `jobs.ts`, so results are identical in both modes (tested);
 * one-parameter sensitivity with the same shocks;
 * a Methodology inspector (pipeline, equations, coefficients, clipping report, statistical rules);
 * a bilingual encyclopedia of 32 concepts with verified references.
@@ -310,7 +325,7 @@ The workspace offers:
 
 ## 14. Tests
 
-* Unit tests: `src/tests/unit/civilization/*.test.ts`, 58 tests covering every item in §31 of the spec. Areas covered:
+* Unit tests: `src/tests/unit/civilization/*.test.ts`, 65 tests covering every item in §31 of the spec. Areas covered:
   * dynamics
   * power
   * governance
@@ -319,7 +334,7 @@ The workspace offers:
   * historical analysis
   * counterfactuals
   * evolution models
-* Browser tests: `src/tests/e2e/civilization.spec.ts`, 18 tests. Covered:
+* Browser tests: `src/tests/e2e/civilization.spec.ts`, 21 tests. Covered:
   * every route rendering without console errors
   * navigation
   * control-panel controls and CSV export
@@ -337,7 +352,9 @@ The workspace offers:
   * bargaining in the simulation
   * information coupling
   * Web Worker jobs completing without fallback
-  * the wavelet scalogram
+  * the wavelet scalogram and its significance column
+  * voting-power dictator and quota behaviour
+  * AI attribution completing in the worker
 * `responsive.spec.ts` also sweeps five civilization routes on a mobile viewport.
 
 ## 15. Limitations
@@ -348,20 +365,26 @@ The workspace offers:
 * Governance mechanisms aggregate preferences that are themselves fixed inputs; preference change and persuasion are not modelled.
 * Information-network coupling is a single fixed synthetic graph with two sources. Nodes are not stakeholders, and the message content is abstract.
 * The AI submodel is a stylized task framework and makes no labour-market forecast.
-* Recurrence, comparison, change-point and wavelet results are descriptive. There is no inferential testing (no red-noise test for wavelets).
+* Recurrence, comparison and change-point results are descriptive. The wavelet red-noise test is pointwise, with no correction for multiple comparisons.
 * Heavy multi-run jobs run in a Web Worker. Single-trajectory computations (the shared simulation, recurrence, wavelets and network diffusion) run on the main thread within documented size limits: at most 600 steps, at most 100 Monte Carlo runs, at most 600 recurrence points and at most 80 network nodes.
 
 ## 16. Roadmap
 
 * **P1 deferred**:
-  * red-noise significance testing for wavelets;
-  * the AI one-at-a-time attribution moved to the worker;
-  * verified bundled datasets, when licenses and download access allow.
-* **Done since V2 launch**: persisted shared configuration, change-point detection, Nash-bargaining negotiation, tick-by-tick information-network coupling, a shared Web Worker for heavy jobs, and the Morlet wavelet scalogram.
+  * verified bundled datasets, when licenses and download access allow;
+  * area-wise or multiple-comparison corrections for wavelet significance.
+* **Done since V2 launch**:
+  * persisted shared configuration;
+  * change-point detection;
+  * Nash-bargaining negotiation;
+  * tick-by-tick information-network coupling;
+  * a shared Web Worker for all heavy jobs, including AI attribution;
+  * the Morlet wavelet scalogram with a red-noise significance test;
+  * coalitions and voting-power indices (Banzhaf, Shapley–Shubik).
 * **P2**:
   * multi-agent and multi-civilization societies;
   * endogenous stakeholder and coalition formation;
-  * strategic (non-cooperative) bargaining and coalition games;
+  * strategic (non-cooperative) bargaining and endogenous coalition formation;
   * institutional evolution and cultural transmission;
   * empirical calibration against Seshat or Maddison;
   * formal model comparison;

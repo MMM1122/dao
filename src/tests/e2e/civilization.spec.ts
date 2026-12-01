@@ -225,3 +225,27 @@ test.describe("Civilization Runtime — coupling, worker views, wavelets", () =>
     await expect(page.getByTestId("wavelet-peaks").locator("tbody tr").first()).toBeVisible();
   });
 });
+
+test.describe("Civilization Runtime — voting power, wavelet significance, attribution worker", () => {
+  test("power: coalition indices show a dictator under simple majority and change with the quota", async ({ page }) => {
+    await page.goto("/lab/civilization/power");
+    const table = page.getByTestId("coal-table");
+    await expect(table).toContainText(/独裁者|dictator/);
+    await page.getByTestId("coal-quota").fill("0.8");
+    await expect(table).not.toContainText(/独裁者|dictator/);
+    await expect(page.getByTestId("coal-mwc").locator("li").first()).toBeVisible();
+  });
+
+  test("recurrence: wavelet significance reports the red-noise α and a 95 % column", async ({ page }) => {
+    await page.goto("/lab/civilization/recurrence");
+    await expect(page.getByTestId("wavelet-alpha")).toContainText("AR(1) α =");
+    await expect(page.getByTestId("wavelet-peaks")).toContainText(/超过|exceeds|未超过|below/);
+  });
+
+  test("AI: factor attribution completes in the Web Worker", async ({ page }) => {
+    await page.goto("/lab/civilization/ai");
+    await expect(page.getByTestId("ai-attr-job")).toContainText(/完成|Done/, { timeout: 30000 });
+    await expect(page.getByTestId("ai-attr-job")).toContainText("Web Worker");
+    await expect(page.getByTestId("ai-attribution")).not.toContainText("…", { timeout: 30000 });
+  });
+});
