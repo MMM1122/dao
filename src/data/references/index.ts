@@ -41,6 +41,7 @@ export const REFERENCES: Ref[] = [
   { id: "acemoglu-johnson-2023", topic: "society", cite: "Acemoglu, D., & Johnson, S. (2023). Power and Progress: Our Thousand-Year Struggle Over Technology and Prosperity. PublicAffairs." },
   { id: "acemoglu-restrepo-2019", topic: "society", cite: "Acemoglu, D., & Restrepo, P. (2019). Automation and new tasks: How technology displaces and reinstates labor. Journal of Economic Perspectives, 33(2), 3–30.", url: "https://doi.org/10.1257/jep.33.2.3" },
   { id: "marwan-2007", topic: "math", cite: "Marwan, N., Romano, M. C., Thiel, M., & Kurths, J. (2007). Recurrence plots for the analysis of complex systems. Physics Reports, 438(5–6), 237–329.", url: "https://doi.org/10.1016/j.physrep.2006.11.001" },
+  { id: "torrence-1998", topic: "math", cite: "Torrence, C., & Compo, G. P. (1998). A practical guide to wavelet analysis. Bulletin of the American Meteorological Society, 79(1), 61–78." },
   { id: "eckmann-1987", topic: "math", cite: "Eckmann, J.-P., Kamphorst, S. O., & Ruelle, D. (1987). Recurrence plots of dynamical systems. Europhysics Letters, 4(9), 973–977." },
   { id: "bolt-2024", topic: "society", cite: "Bolt, J., & van Zanden, J. L. (2025). Maddison-style estimates of the evolution of the world economy: A new 2023 update. Journal of Economic Surveys, 39(2), 631–671.", url: "https://doi.org/10.1111/joes.12618" },
 ];

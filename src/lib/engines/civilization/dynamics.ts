@@ -28,11 +28,12 @@ import { shares, hhiNormalized, weightedGini } from "./statistics";
 import {
   STATE_KEYS, POLICY_KEYS, POWER_DIMS,
   type CivilizationState, type Environment, type Stakeholder, type GovernanceConfig, type FeedbackSwitches, type AITechnology,
-  type DistributionConfig, type Exogenous, type PolicyKey, type PowerDim, type StateKey, type AIEconomyState,
+  type DistributionConfig, type InformationCoupling, type Exogenous, type PolicyKey, type PowerDim, type StateKey, type AIEconomyState,
 } from "./types";
 import { normalizeStakeholders, effectiveInfluence, updatePowerShares, withPower, DEFAULT_STAKEHOLDERS, DEFAULT_POWER_WEIGHTS, type PowerWeights } from "./power";
 import { decisionWeights, agendaFilter, allocate, nashBargain } from "./governance";
 import { aiStep, DEFAULT_AI, type AIStepResult } from "./aiEconomy";
+import { generateNetwork, diffuse } from "./information";
 
 export const INSTITUTIONAL_DELAY = 3;
 export const SPEND_HALF_SATURATION = 0.02; // e = s / (s + H): diminishing returns to spending
@@ -63,6 +64,7 @@ export interface SimConfig {
   feedback: FeedbackSwitches;
   ai: AITechnology;
   distribution: DistributionConfig;
+  information: InformationCoupling;
 }
 
 export interface Intervention {
@@ -75,6 +77,7 @@ export interface Intervention {
   governance?: Partial<GovernanceConfig>;
   powerWeights?: Partial<PowerWeights>;
   feedback?: Partial<FeedbackSwitches>;
+  information?: Partial<InformationCoupling>;
   /** One-off edit applied to every stakeholder at fromStep (additive, clipped to [0,1]). */
   stakeholderAdd?: Partial<Record<"participationCapacity" | "informationAccess", number>>;
   /** One-off redistribution of a power dimension at fromStep: shares ← (1−amount)·shares + amount·target. */
@@ -120,6 +123,8 @@ export interface TickRecord {
   climateZ: number;
   knowledgeAccess: number;
   effectiveKnowledge: number;
+  infoCoverage?: number;
+  exposureDiversity?: number;
   weights: number[];
   influence: number[];
   available: boolean[];
@@ -156,7 +161,7 @@ export interface Trajectory {
 }
 
 function effectiveConfig(base: SimConfig, interventions: readonly Intervention[], t: number) {
-  let env = base.env, ai = base.ai, distribution = base.distribution, governance = base.governance, powerWeights = base.powerWeights, feedback = base.feedback;
+  let env = base.env, ai = base.ai, distribution = base.distribution, governance = base.governance, powerWeights = base.powerWeights, feedback = base.feedback, information = base.information;
   for (const iv of interventions) if (t >= iv.fromStep) {
     if (iv.env) env = { ...env, ...iv.env };
     if (iv.ai) ai = { ...ai, ...iv.ai };
@@ -164,8 +169,9 @@ function effectiveConfig(base: SimConfig, interventions: readonly Intervention[]
     if (iv.governance) governance = { ...governance, ...iv.governance };
     if (iv.powerWeights) powerWeights = { ...powerWeights, ...iv.powerWeights };
     if (iv.feedback) feedback = { ...feedback, ...iv.feedback };
+    if (iv.information) information = { ...information, ...iv.information };
   }
-  return { env, ai, distribution, governance, powerWeights, feedback };
+  return { env, ai, distribution, governance, powerWeights, feedback, information };
 }
 
 const f3 = (x: number) => x.toFixed(3);
@@ -191,7 +197,7 @@ export function simulate(config: SimConfig, interventions: readonly Intervention
   for (let t = 0; t < steps; t++) {
     const log: LogEvent[] = [];
     const L = (stage: Stage, text: string) => log.push({ stage, text });
-    const { env, ai, distribution, governance, powerWeights, feedback } = effectiveConfig(config, interventions, t);
+    const { env, ai, distribution, governance, powerWeights, feedback, information } = effectiveConfig(config, interventions, t);
 
     // 1 ENV
     for (const iv of interventions) if (iv.fromStep === t && iv.stakeholderAdd) {
@@ -235,9 +241,22 @@ export function simulate(config: SimConfig, interventions: readonly Intervention
     // 2 INFO — uses this tick's information spending and S(t)
     const spendInfo = alloc.ok ? alloc.amounts[POLICY_KEYS.indexOf("informationAccessibility")] : 0;
     const meanInfoAccess = sh.reduce((a, x, i) => a + N.pop[i] * x.informationAccess, 0);
-    const knowledgeAccess = c01(0.25 + 0.3 * intensity(spendInfo) + 0.2 * S.technologyAccessibility + 0.1 * (1 - S.informationConcentration) + 0.15 * meanInfoAccess);
+    // Optional network coupling: same graph every tick (fixed seed), node attributes follow the current state,
+    // and each tick's diffusion uses its own seeded stream — the exogenous draws are never consumed here.
+    let infoCoverage: number | undefined, exposureDiversity: number | undefined;
+    if (information.enabled) {
+      const net = generateNetwork({ type: information.networkType, n: information.nodes, connectivity: information.connectivity, accessibility: c01(meanInfoAccess + 0.3 * intensity(spendInfo)), channelConcentration: S.informationConcentration, attention: information.attention, seed: deriveSeed(config.seed, "coupled-network") });
+      const deg = net.adj.map((a) => a.length);
+      const order = deg.map((d, i) => [d, i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+      const sources = [order[0][1], order[order.length - 1][1]];
+      const r = diffuse(net, { sources, rounds: information.rounds, repetition: 2, verificationCost: information.verificationCost, seed: deriveSeed(config.seed, `coupled-diffusion-${t}`) });
+      infoCoverage = r.coverageByRound[r.coverageByRound.length - 1] ?? 0;
+      exposureDiversity = r.exposureDiversity.reduce((a, b) => a + b, 0) / r.exposureDiversity.length;
+    }
+    const accessTerm = information.enabled ? (infoCoverage as number) : meanInfoAccess;
+    const knowledgeAccess = c01(0.25 + 0.3 * intensity(spendInfo) + 0.2 * S.technologyAccessibility + 0.1 * (1 - S.informationConcentration) + 0.15 * accessTerm);
     const effectiveKnowledge = S.knowledgeStock * knowledgeAccess;
-    L("INFO", `knowledgeAccess=${f3(knowledgeAccess)} effectiveKnowledge=${f3(effectiveKnowledge)}`);
+    L("INFO", `knowledgeAccess=${f3(knowledgeAccess)} effectiveKnowledge=${f3(effectiveKnowledge)}${information.enabled ? ` network coverage=${f3(infoCoverage as number)} exposureDiversity=${f3(exposureDiversity as number)}` : ""}`);
     L("POWER", `influence=[${influence.map(f3).join(", ")}] (weights ${POWER_DIMS.map((d) => f3(powerWeights[d])).join("/")})`);
     L("AGENDA", governance.agendaEnabled ? `${ag.available.filter(Boolean).length}/8 options reach decision stage; unrepresented preference mass=${f3(alloc.unrepresented)}` : "agenda filtering off: all 8 options available");
     if (!alloc.ok) {
@@ -350,7 +369,7 @@ export function simulate(config: SimConfig, interventions: readonly Intervention
     L("NEXT", `t → ${t + 1}`);
 
     ticks.push({
-      t, shock, climateZ: x.climateZ, knowledgeAccess, effectiveKnowledge, weights, influence, available: ag.available, visibility: ag.visibility, unrepresented: alloc.unrepresented,
+      t, shock, climateZ: x.climateZ, knowledgeAccess, effectiveKnowledge, infoCoverage, exposureDiversity, weights, influence, available: ag.available, visibility: ag.visibility, unrepresented: alloc.unrepresented,
       budget, policy, amounts, intensities: e, consumption, shortage, regeneration: regen, ai: aiR,
       aiEconomy: { laborDemand: aiR.laborDemand, laborIncome, capitalIncome, totalOutput: output, transitionCosts: aiR.transitionCosts, publicRevenue, householdResources: household, retrainingCapacity: aiR.retrainingCapacity, workingTime: 1 - distribution.workingTimeReduction },
       incomes, transfers, stakeholderResources: sh.map((s) => s.resources), stakeholderInfluence: newInf, powerDims: up.dims, feedbackApplied: up.applied, clipped, log,
@@ -378,19 +397,20 @@ const fill = (v: number) => Object.fromEntries(POLICY_KEYS.map((k) => [k, v])) a
 export const DEFAULT_GOVERNANCE: GovernanceConfig = { mechanism: "population", procedure: "allocation", hybrid: { population: 1, expertise: 1, authority: 1, resources: 0, participation: 1 }, constraintsEnabled: false, minShare: fill(0), maxShare: fill(1), agendaEnabled: false, agendaCapacity: 5 };
 export const DEFAULT_FEEDBACK: FeedbackSwitches = { resourceToPower: true, technologyToPower: true, narrativeToAgenda: true, competition: true, transparency: true, participation: true, oversight: true, coordinationBenefit: true };
 export const DEFAULT_DISTRIBUTION: DistributionConfig = { taxRate: 0.2, aiDividend: 0, transferMode: "universal", workingTimeReduction: 0 };
+export const DEFAULT_INFORMATION: InformationCoupling = { enabled: false, networkType: "modular", nodes: 40, connectivity: 0.5, rounds: 6, verificationCost: 0.2, attention: 0.7 };
 
 export function cloneConfig(c: SimConfig): SimConfig {
   return {
     ...c, initial: { ...c.initial }, env: { ...c.env }, stakeholders: c.stakeholders.map((s) => ({ ...s, power: { ...s.power }, preferences: { ...s.preferences } })),
     powerWeights: { ...c.powerWeights }, governance: { ...c.governance, hybrid: { ...c.governance.hybrid }, minShare: { ...c.governance.minShare }, maxShare: { ...c.governance.maxShare } },
-    feedback: { ...c.feedback }, ai: { ...c.ai }, distribution: { ...c.distribution },
+    feedback: { ...c.feedback }, ai: { ...c.ai }, distribution: { ...c.distribution }, information: { ...c.information },
   };
 }
 
 export function defaultConfig(): SimConfig {
   return cloneConfig({
     seed: 20261130, steps: 200, initial: DEFAULT_INITIAL, env: DEFAULT_ENV, stakeholders: DEFAULT_STAKEHOLDERS, powerWeights: DEFAULT_POWER_WEIGHTS,
-    governance: DEFAULT_GOVERNANCE, feedback: DEFAULT_FEEDBACK, ai: DEFAULT_AI, distribution: DEFAULT_DISTRIBUTION,
+    governance: DEFAULT_GOVERNANCE, feedback: DEFAULT_FEEDBACK, ai: DEFAULT_AI, distribution: DEFAULT_DISTRIBUTION, information: DEFAULT_INFORMATION,
   });
 }
 

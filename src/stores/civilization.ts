@@ -81,6 +81,7 @@ export function normalizeConfig(x: unknown): SimConfig | null {
     feedback: { ...d.feedback, ...(c.feedback ?? {}) },
     ai: { ...d.ai, ...(c.ai ?? {}) },
     distribution: { ...d.distribution, ...(c.distribution ?? {}) },
+    information: { ...d.information, ...(c.information ?? {}) },
   });
 }
 

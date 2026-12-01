@@ -9,10 +9,10 @@ import { useCiv, useTrajectory } from "@/stores/civilization";
 import { simulate, generateExogenous, cloneConfig, type SimConfig } from "@/lib/engines/civilization/dynamics";
 import { oneAtATime } from "@/lib/engines/civilization/counterfactual";
 import { AI_PRESETS } from "@/lib/engines/civilization/aiEconomy";
-import { quantileSorted } from "@/lib/engines/civilization/statistics";
 import { AI_KEYS, AI_LABELS, MECHANISMS, MECHANISM_LABELS, STATE_KEYS, STATE_LABELS, type Mechanism, type StateKey } from "@/lib/engines/civilization/types";
 import { downloadCSV, stamp } from "@/lib/storage/export";
-import { CivShell, Note, Table, f2 } from "./common";
+import { CivShell, Note, Table, JobStatus, f2 } from "./common";
+import { useSimJob } from "./useSimJob";
 
 interface BSpec { ownership: number; dividend: number; infoAccessAdd: number; mechanism: Mechanism }
 
@@ -48,17 +48,8 @@ export function AILab() {
     { id: "info", label: t("信息可及", "Information accessibility"), apply: (c) => makeB(c, { ownership: c.ai.ownershipConcentration, dividend: c.distribution.aiDividend, infoAccessAdd: b.infoAccessAdd, mechanism: c.governance.mechanism }) },
     { id: "gov", label: t("治理机制", "Governance mechanism"), apply: (c) => { c.governance.mechanism = b.mechanism; return c; } },
   ], key), [config, b, key, t]);
-  const seedDiff = useMemo(() => {
-    const d: number[] = [];
-    for (let r = 0; r < runs; r++) {
-      const seed = (config.seed + r * 7919) >>> 0;
-      const exo = generateExogenous(seed, config.steps);
-      const m = (c: SimConfig) => { const x = simulate({ ...c, seed }, [], exo).states; return x.reduce((s, v) => s + v[key], 0) / x.length; };
-      d.push(m(B) - m(config));
-    }
-    const s = d.slice().sort((x, y) => x - y);
-    return { mean: d.reduce((a, v) => a + v, 0) / d.length, p05: quantileSorted(s, 5), p95: quantileSorted(s, 95), pos: d.filter((v) => v > 1e-9).length, neg: d.filter((v) => v < -1e-9).length, n: d.length };
-  }, [config, B, key, runs]);
+  const seedJob = useSimJob({ kind: "seedDiff" as const, a: config, b: B, key, runs });
+  const seedDiff = seedJob.result ? { mean: seedJob.result.mean, p05: seedJob.result.p05, p95: seedJob.result.p95, pos: seedJob.result.positive, neg: seedJob.result.negative, n: seedJob.result.runs } : null;
 
   return (
     <CivShell
@@ -133,9 +124,10 @@ export function AILab() {
                   ...attribution.each.map((e) => [t("单独改变：", "Alone: ") + e.label, f2(e.effect, 4)]),
                   [t("全部同时改变", "All together"), f2(attribution.joint, 4)],
                   [t("因素间交互", "Interaction between factors"), f2(attribution.interaction, 4)],
-                  [t(`跨 ${seedDiff.n} 个种子：均值 [5%, 95%]`, `Across ${seedDiff.n} seeds: mean [5%, 95%]`), `${f2(seedDiff.mean, 4)} [${f2(seedDiff.p05, 4)}, ${f2(seedDiff.p95, 4)}]`],
-                  [t("符号一致性", "Sign consistency"), `+${seedDiff.pos} / −${seedDiff.neg}`],
+                  [t(`跨 ${seedDiff?.n ?? runs} 个种子：均值 [5%, 95%]`, `Across ${seedDiff?.n ?? runs} seeds: mean [5%, 95%]`), seedDiff ? `${f2(seedDiff.mean, 4)} [${f2(seedDiff.p05, 4)}, ${f2(seedDiff.p95, 4)}]` : "…"],
+                  [t("符号一致性", "Sign consistency"), seedDiff ? `+${seedDiff.pos} / −${seedDiff.neg}` : "…"],
                 ]} />
+                <JobStatus testId="ai-seed-job" running={seedJob.running} done={seedJob.done} total={seedJob.total} mode={seedJob.mode} stale={seedJob.stale} />
                 <Note>{t("差异来源分三层：①模型假设——方程与系数固定，结果首先取决于它们；②政策与资源分配——上表的单因素与联合效应；③随机变异——若跨种子的差异区间跨越 0，就不能把差异归因于所改变的因素。这些都只是模拟内部的结论。", "Three layers of explanation: (1) model assumptions — equations and coefficients are fixed, and results depend on them first; (2) policy and resource allocation — the one-at-a-time and joint effects above; (3) random variation — if the across-seed interval spans 0, the difference cannot be attributed to the changed factors. All of this is internal to the simulation.")}</Note>
                 <div className="flex gap-2">
                   <Button size="sm" onClick={() => downloadCSV(`ai-two-societies-${stamp()}.csv`, pair.a.states.map((s, i) => ({ t: i, ...Object.fromEntries(STATE_KEYS.flatMap((k) => [[`A_${k}`, s[k]], [`B_${k}`, pair.b.states[i]?.[k] ?? ""]])), data_type: "synthetic simulation" })))}>CSV</Button>

@@ -26,9 +26,9 @@ bilingual concept explorers on every lab.
 ### Civilization Runtime: implemented, partial and deferred
 * **Implemented (P0).** Landing page; four evolution models; integrated dynamics engine; configurable stakeholders; power metrics; weighted allocation with constraints; agenda-setting experiment; AI productivity and ownership simulation; unified Control Panel; synthetic recurrence analysis; local CSV import and historical visualization; counterfactual interventions; Methodology inspector; JSON/CSV export.
 * **Implemented (P1).** Information diffusion network; five governance mechanisms plus voting and consensus; Wu Xing-inspired network; trajectory comparison with DTW and periodogram; AI labour-transition submodel; civilization memory; multiple counterfactual branches; Monte Carlo; notebook integration; bilingual encyclopedia; AR(1) null comparison.
-* **Partial.** The diffusion network informs the integrated model only through stakeholder information access, information spending and narrative-power concentration; it is not coupled tick by tick. No verified historical dataset is bundled (the build environment could not download them); users import files locally. Negotiation is limited to cooperative Nash bargaining; strategic bargaining is not implemented.
-* **Added after launch.** Persisted shared configuration, change-point detection, Nash-bargaining negotiation, Monte Carlo in a Web Worker.
-* **Deferred.** Wavelets; workers for the other heavy views; everything in the P2 list of [`CIVILIZATION.md`](CIVILIZATION.md#16-roadmap).
+* **Partial.** Tick-by-tick information coupling uses one fixed synthetic graph with two sources (optional, off by default). No verified historical dataset is bundled (the build environment could not download them); users import files locally. Negotiation is limited to cooperative Nash bargaining; strategic bargaining is not implemented.
+* **Added after launch.** Persisted shared configuration, change-point detection, Nash-bargaining negotiation, information-network coupling, a shared Web Worker for heavy jobs, the Morlet wavelet scalogram.
+* **Deferred.** Red-noise wavelet significance; everything in the P2 list of [`CIVILIZATION.md`](CIVILIZATION.md#16-roadmap).
 
 ### Deferred (P2 roadmap)
 * 3-D hypercube visualisation

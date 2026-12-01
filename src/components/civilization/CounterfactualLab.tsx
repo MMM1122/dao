@@ -7,11 +7,12 @@ import { Button, Panel, Slider, Select, Empty } from "@/components/ui";
 import { TimeSeries, Bars } from "@/components/charts";
 import { SaveToNotebook } from "@/components/layout/LabShell";
 import { useCiv } from "@/stores/civilization";
-import { runBranches, seedSensitivity, INTERVENTIONS } from "@/lib/engines/civilization/counterfactual";
+import { runBranches, INTERVENTIONS } from "@/lib/engines/civilization/counterfactual";
+import { useSimJob } from "./useSimJob";
 import { stakeholderUtility } from "@/lib/engines/civilization/evaluation";
 import { STATE_KEYS, STATE_LABELS, type StateKey } from "@/lib/engines/civilization/types";
 import { downloadCSV, stamp } from "@/lib/storage/export";
-import { CivShell, Note, Table, f2 } from "./common";
+import { CivShell, Note, Table, JobStatus, f2 } from "./common";
 
 export function CounterfactualLab() {
   const { t, p } = useT();
@@ -21,7 +22,8 @@ export function CounterfactualLab() {
   const [key, setKey] = useState<StateKey>("inequality");
   const [runs, setRuns] = useState(15);
   const res = useMemo(() => (branches.length ? runBranches(config, branches) : null), [config, branches]);
-  const sens = useMemo(() => (res && res.branches[0] ? seedSensitivity(config, res.branches[0].intervention, key, runs, "mean") : null), [res, config, key, runs]);
+  const sensJob = useSimJob(res && res.branches[0] ? { kind: "cfSensitivity" as const, config, intervention: res.branches[0].intervention, key, runs } : null);
+  const sens = sensJob.result;
   const util = useMemo(() => (res ? [stakeholderUtility(res.baseline), ...res.branches.map((b) => stakeholderUtility(b.trajectory))] : []), [res]);
   const name = (i: number) => p({ zh: config.stakeholders[i].name, en: config.stakeholders[i].nameEn ?? config.stakeholders[i].name });
 
@@ -82,11 +84,12 @@ export function CounterfactualLab() {
                     <p className="mt-1 text-[10px] text-ink2">{t("每格：资源变化 / 政策一致度变化", "Each cell: resource change / policy-alignment change")}</p></div>
                 </Panel>
               </div>
-              {sens && (
+              {(sens || sensJob.running) && (
                 <Panel kicker="SENSITIVITY" title={t(`对随机种子的敏感性：${res.branches[0].intervention.label}`, `Sensitivity to the random seed: ${res.branches[0].intervention.label}`)} actions={<div className="w-48"><Slider label={t("种子数", "Seeds")} value={runs} min={5} max={40} step={5} onChange={setRuns} /></div>}>
                   <div className="grid gap-3 p-3 lg:grid-cols-2">
-                    <Bars data={sens.diffs.map((d, i) => ({ seed: String(i + 1), diff: +d.toFixed(5) }))} xKey="seed" height={180} label="seed sensitivity" series={[{ key: "diff", label: t("干预后均值差", "Post-intervention mean difference") }]} />
-                    <Table head={[t("统计", "Statistic"), t("值", "Value")]} rows={[["runs", sens.runs], ["mean", f2(sens.mean, 4)], ["p05 / p50 / p95", `${f2(sens.p05, 4)} / ${f2(sens.p50, 4)} / ${f2(sens.p95, 4)}`], [t("正 / 负", "positive / negative"), `${sens.positive} / ${sens.negative}`]]} />
+                    {sens && <Bars data={sens.diffs.map((d, i) => ({ seed: String(i + 1), diff: +d.toFixed(5) }))} xKey="seed" height={180} label="seed sensitivity" series={[{ key: "diff", label: t("干预后均值差", "Post-intervention mean difference") }]} />}
+                    <div className="lg:col-span-2"><JobStatus testId="cf-sens-job" running={sensJob.running} done={sensJob.done} total={sensJob.total} mode={sensJob.mode} stale={sensJob.stale} /></div>
+                    {sens && <Table head={[t("统计", "Statistic"), t("值", "Value")]} rows={[["runs", sens.runs], ["mean", f2(sens.mean, 4)], ["p05 / p50 / p95", `${f2(sens.p05, 4)} / ${f2(sens.p50, 4)} / ${f2(sens.p95, 4)}`], [t("正 / 负", "positive / negative"), `${sens.positive} / ${sens.negative}`]]} />}
                   </div>
                 </Panel>
               )}

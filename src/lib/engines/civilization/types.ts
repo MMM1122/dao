@@ -205,6 +205,23 @@ export interface DistributionConfig {
   workingTimeReduction: number; // [0, 0.3]
 }
 
+export type NetworkType = "star" | "distributed" | "modular" | "random" | "corePeriphery";
+
+/**
+ * Optional tick-by-tick coupling of a synthetic information network into the integrated model.
+ * Each tick a message from a central and a peripheral source diffuses over a fixed synthetic
+ * population network; its coverage replaces mean stakeholder information access in knowledge access.
+ */
+export interface InformationCoupling {
+  enabled: boolean;
+  networkType: NetworkType;
+  nodes: number; // 10–80
+  connectivity: number; // [0,1]
+  rounds: number; // 1–15
+  verificationCost: number; // [0,1]
+  attention: number; // [0,1]
+}
+
 /** Pre-generated exogenous randomness (raw draws, independent of any configuration). */
 export interface Exogenous {
   t: number;

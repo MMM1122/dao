@@ -191,3 +191,37 @@ test.describe("Civilization Runtime — persistence, change points, bargaining, 
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("Civilization Runtime — coupling, worker views, wavelets", () => {
+  test("information coupling feeds the integrated simulation", async ({ page }) => {
+    await page.goto("/lab/civilization/narrative");
+    await page.getByTestId("info-coupling-toggle").check();
+    await page.getByTestId("info-coupling-type").selectOption("star");
+    await page.getByTestId("civnav-dynamics").click();
+    await page.getByTestId("civ-step").click();
+    await page.getByTestId("civ-tab").getByRole("tab", { name: /运行日志|Runtime logs/ }).click();
+    await expect(page.getByTestId("civ-logs")).toContainText("network coverage=");
+  });
+
+  test("heavy views finish in the Web Worker (governance, AI seeds, counterfactual sensitivity)", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/lab/civilization/governance");
+    await expect(page.getByTestId("gov-job")).toContainText(/完成|Done/, { timeout: 20000 });
+    await expect(page.getByTestId("gov-job")).toContainText("Web Worker");
+    await expect(page.getByTestId("gov-eval").locator("tbody tr")).toHaveCount(5);
+    await page.getByTestId("civnav-ai").click();
+    await expect(page.getByTestId("ai-seed-job")).toContainText(/完成|Done/, { timeout: 30000 });
+    await expect(page.getByTestId("ai-seed-job")).toContainText("Web Worker");
+    await page.getByTestId("civnav-counterfactual").click();
+    await page.getByTestId("cf-run").click();
+    await expect(page.getByTestId("cf-sens-job")).toContainText(/完成|Done/, { timeout: 30000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("recurrence: wavelet scalogram renders with peak periods", async ({ page }) => {
+    await page.goto("/lab/civilization/recurrence");
+    await expect(page.getByTestId("wavelet-canvas")).toBeVisible();
+    await expect(page.getByTestId("wavelet-peaks").locator("tbody tr").first()).toBeVisible();
+  });
+});

@@ -103,3 +103,16 @@ export function Toggle({ label, checked, onChange, testId }: { label: string; ch
     </label>
   );
 }
+
+/** Status line for background simulation jobs (worker or main-thread fallback). */
+export function JobStatus({ running, done, total, mode, stale, count, testId }: { running: boolean; done: number; total: number; mode: "worker" | "main thread"; stale: boolean; count?: number; testId?: string }) {
+  const { t } = useT();
+  return (
+    <p className="text-[11px] text-ink2" data-testid={testId} aria-live="polite">
+      {running ? `${t("计算中", "Running")} ${done}/${total || "…"}…` : `${t("完成", "Done")}${count !== undefined ? `: ${count} ${t("次运行", "runs")}` : ""}`}
+      {" · "}
+      {mode === "worker" ? t("在 Web Worker 中计算（不阻塞界面）", "computed in a Web Worker (UI stays responsive)") : t("在主线程中计算（Worker 不可用）", "computed on the main thread (worker unavailable)")}
+      {stale ? t("；显示的是上一次结果", "; showing the previous result") : ""}
+    </p>
+  );
+}

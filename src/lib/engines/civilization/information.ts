@@ -6,9 +6,9 @@
  */
 import { mulberry32, deriveSeed, type RNG } from "./random";
 import { hhiNormalized, shares } from "./statistics";
-import type { InformationNode } from "./types";
+import type { InformationNode, NetworkType } from "./types";
+export type { NetworkType };
 
-export type NetworkType = "star" | "distributed" | "modular" | "random" | "corePeriphery";
 export const NETWORK_TYPES: NetworkType[] = ["star", "distributed", "modular", "random", "corePeriphery"];
 
 export interface NetworkParams {

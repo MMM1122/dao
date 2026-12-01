@@ -6,14 +6,14 @@ import { Button, Panel, Slider, Select } from "@/components/ui";
 import { Bars, TimeSeries } from "@/components/charts";
 import { SaveToNotebook } from "@/components/layout/LabShell";
 import { useCiv } from "@/stores/civilization";
-import { simulate, cloneConfig } from "@/lib/engines/civilization/dynamics";
 import { normalizeStakeholders } from "@/lib/engines/civilization/power";
 import { decisionWeights, agendaFilter, allocate, nashBargain, pluralityVote, consensusOptions, OBJECTIVES, OBJECTIVE_LABELS, WEIGHT_TEMPLATES, weightedScore, paretoFront, weightSensitivity, type ObjectiveWeights } from "@/lib/engines/civilization/governance";
-import { objectives, stakeholderUtility, OBJECTIVE_DEFINITIONS } from "@/lib/engines/civilization/evaluation";
+import { OBJECTIVE_DEFINITIONS } from "@/lib/engines/civilization/evaluation";
+import { useSimJob } from "./useSimJob";
 import { mulberry32 } from "@/lib/engines/civilization/random";
 import { MECHANISMS, MECHANISM_LABELS, POLICY_KEYS, POLICY_LABELS, STATE_KEYS, STATE_LABELS, type StateKey, type HybridWeights } from "@/lib/engines/civilization/types";
 import { POLICY_DOCS } from "@/data/civilization/policies";
-import { CivShell, Note, Table, Toggle, f2, pct } from "./common";
+import { CivShell, Note, Table, Toggle, JobStatus, f2, pct } from "./common";
 
 export function GovernanceLab() {
   const { t, p } = useT();
@@ -37,14 +37,15 @@ export function GovernanceLab() {
   const nb = nashBargain(N.prefs, weights, ag.available);
 
   // Same society, same resources, same technology, different decision rules
-  const runs = useMemo(() => MECHANISMS.map((m) => { const c = cloneConfig(config); c.governance.mechanism = m; return simulate(c); }), [config]);
-  const obj = useMemo(() => runs.map(objectives), [runs]);
-  const util = useMemo(() => runs.map(stakeholderUtility), [runs]);
+  const job = useSimJob({ kind: "govCompare" as const, config });
+  const runs = useMemo(() => job.result ?? [], [job.result]);
+  const obj = useMemo(() => runs.map((r) => r.objectives), [runs]);
+  const util = runs.map((r) => r.utility);
   const scores = obj.map((o) => weightedScore(o, ow));
   const front = paretoFront(obj, OBJECTIVES);
-  const sens = useMemo(() => weightSensitivity(obj, mulberry32(config.seed), 400), [obj, config.seed]);
-  const allocData = POLICY_KEYS.map((k) => ({ name: p(POLICY_LABELS[k]).slice(0, 8), ...Object.fromEntries(MECHANISMS.map((m, j) => [m, runs[j].ticks[0] ? +runs[j].ticks[0].policy[k].toFixed(4) : 0])) }));
-  const trajData = runs[0].states.map((_, i) => ({ t: i, ...Object.fromEntries(MECHANISMS.map((m, j) => [m, runs[j].states[i]?.[cmpVar] ?? null])) }));
+  const sens = useMemo(() => (obj.length ? weightSensitivity(obj, mulberry32(config.seed), 400) : []), [obj, config.seed]);
+  const allocData = POLICY_KEYS.map((k) => ({ name: p(POLICY_LABELS[k]).slice(0, 8), ...Object.fromEntries(MECHANISMS.map((m, j) => [m, runs[j]?.policy0 ? +runs[j].policy0![k].toFixed(4) : 0])) }));
+  const trajData = (runs[0]?.states ?? []).map((_, i) => ({ t: i, ...Object.fromEntries(MECHANISMS.map((m, j) => [m, runs[j]?.states[i]?.[cmpVar] ?? null])) }));
 
   const setG = (patch: Partial<typeof g>) => setConfig((c) => ({ ...c, governance: { ...c.governance, ...patch } }));
 
@@ -128,7 +129,8 @@ export function GovernanceLab() {
                 <TimeSeries data={trajData} xKey="t" yDomain={[0, 1]} height={220} label="trajectories" series={MECHANISMS.map((m) => ({ key: m, label: p(MECHANISM_LABELS[m]) }))} />
               </div>
             </div>
-            {runs.some((r) => r.error) && <div className="px-3 pb-3"><Note kind="error">{runs.filter((r) => r.error).map((r) => `${r.config.governance.mechanism}: ${r.error}`).join("; ")}</Note></div>}
+            <div className="px-3 pb-3"><JobStatus testId="gov-job" running={job.running} done={job.done} total={job.total} mode={job.mode} stale={job.stale} /></div>
+            {runs.some((r) => r.error) && <div className="px-3 pb-3"><Note kind="error">{runs.filter((r) => r.error).map((r) => `${r.mechanism}: ${r.error}`).join("; ")}</Note></div>}
           </Panel>
 
           <Panel kicker="EVALUATION" title={t("多目标评价（规范性选择由你决定）", "Multi-objective evaluation (the normative choice is yours)")}>
@@ -140,9 +142,9 @@ export function GovernanceLab() {
                 {OBJECTIVES.map((o) => <Slider key={o} label={p(OBJECTIVE_LABELS[o])} value={ow[o]} min={0} max={5} step={0.5} onChange={(v) => setOw((w) => ({ ...w, [o]: v }))} hint={OBJECTIVE_DEFINITIONS[o]} />)}
               </div>
               <Table testId="gov-eval" dense head={[t("机制", "Mechanism"), ...OBJECTIVES.map((o) => p(OBJECTIVE_LABELS[o]).slice(0, 6)), t("加权分", "Weighted"), "Pareto", t("随机权重下居首", "Ranked 1st under random weights")]}
-                rows={MECHANISMS.map((m, j) => [p(MECHANISM_LABELS[m]), ...OBJECTIVES.map((o) => f2(obj[j][o], 2)), <span key="s" className="text-lemon">{f2(scores[j], 3)}</span>, front[j] ? "✓" : "—", pct(sens[j])])} />
+                rows={runs.map((run, j) => [p(MECHANISM_LABELS[run.mechanism]), ...OBJECTIVES.map((o) => f2(obj[j][o], 2)), <span key="s" className="text-lemon">{f2(scores[j], 3)}</span>, front[j] ? "✓" : "—", pct(sens[j])])} />
               <Note>{t("社会福利的定义涉及规范性选择。同一个模拟社会，不同的人会给出不同评价；“随机权重下居首”的比例显示排名对权重有多敏感。帕累托 ✓ 表示没有其他机制在所有目标上都不差且至少一项更好。", "Defining social welfare involves normative choices. Different people can evaluate the same simulated society differently; 'ranked first under random weights' shows how sensitive the ranking is to the weights. Pareto ✓ means no other mechanism is at least as good on every objective and strictly better on one.")}</Note>
-              <Table dense head={[t("群体", "Group"), ...MECHANISMS.map((m) => p(MECHANISM_LABELS[m]).slice(0, 8))]} rows={sh.map((_, i) => [name(i), ...MECHANISMS.map((_, j) => f2(util[j][i], 3))])} />
+              <Table dense head={[t("群体", "Group"), ...MECHANISMS.map((m) => p(MECHANISM_LABELS[m]).slice(0, 8))]} rows={sh.map((_, i) => [name(i), ...MECHANISMS.map((_, j) => f2(util[j]?.[i], 3))])} />
               <p className="text-[11px] text-ink2">{t("群体效用 = 实现的分配与该群体偏好的平均一致度（0–1）。", "Group utility = mean alignment between realized allocations and the group's preferences (0–1).")}</p>
             </div>
           </Panel>
@@ -150,7 +152,7 @@ export function GovernanceLab() {
           <Panel kicker="POLICY MECHANISMS" title={t("社会政策机制：资金来源、成本、机制、时滞与权衡", "Social policy mechanisms: funding, cost, mechanism, delay and trade-offs")}>
             <div className="p-3"><Table dense head={[t("政策", "Policy"), t("资金来源", "Funding"), t("成本", "Cost"), t("机制", "Mechanism"), t("时滞", "Delay"), t("潜在收益", "Benefits"), t("权衡", "Trade-offs")]} rows={POLICY_DOCS.map((d) => [t(d.zh, d.en), d.funding, d.cost, d.mechanism, d.delay, d.benefits, d.tradeoffs])} /></div>
           </Panel>
-          <SaveToNotebook module="civilization" title={t("治理比较", "Governance comparison")} getConfiguration={() => ({ governance: g, objectiveWeights: ow, objectives: MECHANISMS.map((m, j) => ({ mechanism: m, ...obj[j], weighted: scores[j] })) })} />
+          <SaveToNotebook module="civilization" title={t("治理比较", "Governance comparison")} getConfiguration={() => ({ governance: g, objectiveWeights: ow, objectives: runs.map((run, j) => ({ mechanism: run.mechanism, ...obj[j], weighted: scores[j] })) })} />
         </div>
       </div>
     </CivShell>

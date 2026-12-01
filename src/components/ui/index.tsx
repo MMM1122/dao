@@ -95,7 +95,7 @@ export function Slider({
         <label htmlFor={id} className="text-xs text-ink2">
           {label}
         </label>
-        <span className="font-mono text-xs text-ink tabular-nums">{format ? format(value) : value.toFixed(2)}</span>
+        <span className="font-mono text-xs text-ink tabular-nums">{format ? format(value) : value.toFixed(Number.isInteger(step) && Number.isInteger(min) ? 0 : step < 0.001 ? 4 : step < 0.01 ? 3 : 2)}</span>
       </div>
       <input
         id={id}

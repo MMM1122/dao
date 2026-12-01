@@ -90,6 +90,13 @@ Spending intensity has diminishing returns: $`e_k = s_k / (s_k + 0.02)`$, where 
 * the last term, $`0.1 P_c`$, applies only when the coordination-benefit switch is on;
 * coordination cost is $`0.02\,C\,(1 - P_c)`$ with the switch on, or $`0.02\,C`$ with it off.
 
+**Information-network coupling (optional, off by default; Narrative page).** When it is enabled:
+* A fixed synthetic population network (type, size and connectivity are configurable, with seed `deriveSeed(seed, "coupled-network")`) is used for the whole run.
+* Each tick a message from the highest-degree and the lowest-degree node diffuses for `rounds` rounds.
+* Node access is $`\text{clip}(\bar\iota + 0.3\,e_\text{info})`$, and audience reach follows narrative-power concentration.
+* The tick's network **coverage** replaces $`\bar\iota`$ in knowledge access.
+* Each tick's diffusion uses its own stream `deriveSeed(seed, "coupled-diffusion-t")` and never consumes the exogenous shock draws, so counterfactual guarantees still hold (tested).
+
 **Population, capacity, knowledge, innovation, trust, pressure, wellbeing, access.**
 * Population follows logistic growth toward a carrying capacity that depends on resources, capital and effective knowledge. It is reduced by shortage, pressure and shocks.
 * Knowledge accumulates with diminishing returns from innovation and education intensity, diffusion and AI × knowledge-accessibility. It depreciates, and is disrupted by pressure and by shocks; institutions preserve part of it during shocks.
@@ -227,6 +234,14 @@ DET = share of recurrent off-diagonal points on diagonal lines of length ≥ 2
 * A descriptive AR(1) surrogate comparison shows how many of 19 surrogates reach the observed DET. No significance is claimed.
 * Constant series give a warning. Missing values are rejected, and irregularly spaced imported series are refused.
 
+**Wavelet scalogram (P1).** The scalogram uses a Morlet continuous wavelet transform with ω₀ = 6 (Torrence & Compo 1998):
+* $`W_n(s) = \sum_{n'} x_{n'}\,\psi_0^*\big((n'-n)\delta t/s\big)\sqrt{\delta t/s}`$, with scales $`s_j = 2\delta t\cdot 2^{j/8}`$ and Fourier period $`\approx 1.033\,s`$;
+* power $`|W|^2/\sigma^2`$;
+* a cone of influence of $`(\text{fourier factor}/\sqrt2)\cdot d`$, where $`d`$ is the distance to the nearest edge, with values outside it dimmed;
+* global spectrum peaks.
+
+It is descriptive: no red-noise significance test.
+
 ## 9. Historical data (Modules I, J)
 
 **No historical dataset is bundled.** The build environment could not download datasets: its outbound network is restricted. Licenses also differ. The licenses were verified on 2026-11-30 against the providers' pages:
@@ -275,7 +290,7 @@ Seed sensitivity reports the distribution of the post-intervention mean differen
 The workspace offers:
 * ten experiment questions, each with independent, dependent and control variables, assumptions, seed, sample size, outcome measure and limitations;
 * hypothesis and notes saved to the notebook (module `civilization`);
-* Monte Carlo over seeds (up to 100 runs), run in a **Web Worker** with progress reporting and a main-thread fallback. Results are identical in both modes because they use the same seeds. The page reports mean, median, variance and percentiles, plus a histogram;
+* Monte Carlo over seeds (up to 100 runs), with mean, median, variance and percentiles, plus a histogram. Heavy jobs run in one shared **Web Worker** (`sim.worker.ts`) with progress reporting and a main-thread fallback. These jobs are this Monte Carlo, the governance comparison, the AI seed check and the counterfactual seed sensitivity. They are defined once in `jobs.ts`, so results are identical in both modes (tested);
 * one-parameter sensitivity with the same shocks;
 * a Methodology inspector (pipeline, equations, coefficients, clipping report, statistical rules);
 * a bilingual encyclopedia of 32 concepts with verified references.
@@ -295,7 +310,7 @@ The workspace offers:
 
 ## 14. Tests
 
-* Unit tests: `src/tests/unit/civilization/*.test.ts`, 39 tests covering every item in §31 of the spec. Areas covered:
+* Unit tests: `src/tests/unit/civilization/*.test.ts`, 58 tests covering every item in §31 of the spec. Areas covered:
   * dynamics
   * power
   * governance
@@ -304,7 +319,7 @@ The workspace offers:
   * historical analysis
   * counterfactuals
   * evolution models
-* Browser tests: `src/tests/e2e/civilization.spec.ts`, 11 tests. Covered:
+* Browser tests: `src/tests/e2e/civilization.spec.ts`, 18 tests. Covered:
   * every route rendering without console errors
   * navigation
   * control-panel controls and CSV export
@@ -317,6 +332,12 @@ The workspace offers:
   * counterfactual integrity
   * research workspace
   * theme and language
+  * persistence across reloads
+  * change points
+  * bargaining in the simulation
+  * information coupling
+  * Web Worker jobs completing without fallback
+  * the wavelet scalogram
 * `responsive.spec.ts` also sweeps five civilization routes on a mobile viewport.
 
 ## 15. Limitations
@@ -325,19 +346,18 @@ The workspace offers:
 * The state is 14 aggregate indices. Real societies are heterogeneous, and their institutions are not scalars.
 * Stakeholder groups are exogenous categories: there is no coalition formation or endogenous group formation.
 * Governance mechanisms aggregate preferences that are themselves fixed inputs; preference change and persuasion are not modelled.
-* The information network experiment is not coupled tick-by-tick to the integrated model. Only stakeholder information access, information spending and narrative-power concentration are.
+* Information-network coupling is a single fixed synthetic graph with two sources. Nodes are not stakeholders, and the message content is abstract.
 * The AI submodel is a stylized task framework and makes no labour-market forecast.
-* Recurrence, comparison and change-point statistics are descriptive. There is no inference and no wavelet analysis.
-* Only the research Monte Carlo runs in a Web Worker. All other computation runs on the main thread within documented size limits: at most 600 steps, at most 100 Monte Carlo runs, at most 600 recurrence points and at most 80 network nodes.
+* Recurrence, comparison, change-point and wavelet results are descriptive. There is no inferential testing (no red-noise test for wavelets).
+* Heavy multi-run jobs run in a Web Worker. Single-trajectory computations (the shared simulation, recurrence, wavelets and network diffusion) run on the main thread within documented size limits: at most 600 steps, at most 100 Monte Carlo runs, at most 600 recurrence points and at most 80 network nodes.
 
 ## 16. Roadmap
 
 * **P1 deferred**:
-  * wavelet analysis;
-  * Web Workers for the remaining heavy views (governance comparison, AI seed checks, counterfactual sensitivity);
-  * tick-by-tick coupling of the diffusion network to the integrated model;
+  * red-noise significance testing for wavelets;
+  * the AI one-at-a-time attribution moved to the worker;
   * verified bundled datasets, when licenses and download access allow.
-* **Done since V2 launch**: persisted shared configuration, change-point detection, Nash-bargaining negotiation, Monte Carlo in a Web Worker.
+* **Done since V2 launch**: persisted shared configuration, change-point detection, Nash-bargaining negotiation, tick-by-tick information-network coupling, a shared Web Worker for heavy jobs, and the Morlet wavelet scalogram.
 * **P2**:
   * multi-agent and multi-civilization societies;
   * endogenous stakeholder and coalition formation;

@@ -15,8 +15,8 @@ import { STATE_KEYS, STATE_LABELS, ENV_KEYS, ENV_LABELS, ENV_RANGES, AI_KEYS, AI
 import { ENCYCLOPEDIA, ENC_GROUPS } from "@/data/civilization/encyclopedia";
 import { REFERENCES } from "@/data/references";
 import { downloadCSV, downloadJSON, stamp } from "@/lib/storage/export";
-import { CivShell, Note, Table, f2 } from "./common";
-import { useMonteCarlo } from "./useMonteCarlo";
+import { CivShell, Note, Table, JobStatus, f2 } from "./common";
+import { useSimJob } from "./useSimJob";
 
 const QUESTIONS: { zh: string; en: string; iv: string; dv: string; controls: string; href: string }[] = [
   { zh: "相似的结构约束能否产生相似的社会结果？", en: "Can similar structural constraints produce similar social outcomes?", iv: "resourceCapacity, resourceRegeneration", dv: "socialPressure, inequality", controls: "seed set, stakeholders, mechanism", href: "/lab/civilization/dynamics" },
@@ -62,8 +62,8 @@ function Workspace() {
   const [key, setKey] = useState<StateKey>("publicWellbeing");
   const [param, setParam] = useState<string>("env:environmentalVolatility");
   const q = QUESTIONS[qi];
-  const mcState = useMonteCarlo(config, runs, key);
-  const mc = mcState.runs;
+  const mcState = useSimJob({ kind: "mc" as const, config, runs, key });
+  const mc = mcState.result ?? [];
   const d = describe(mc.map((r) => r.final));
   const hist = histogram(mc.map((r) => r.final), 10).map((b) => ({ bin: b.x0.toFixed(2), n: b.count }));
   const sens = useMemo(() => {
@@ -106,7 +106,7 @@ function Workspace() {
               <Select label={t("变量", "Variable")} value={key} onChange={setKey} options={STATE_KEYS.map((k) => ({ value: k, label: p(STATE_LABELS[k]) }))} testId="res-var" />
               <Slider label={t("运行次数", "Runs")} value={runs} min={5} max={100} step={5} onChange={setRuns} testId="res-runs" />
             </div>
-            <p className="text-[11px] text-ink2" data-testid="res-mc-status">{mcState.running ? `${t("计算中", "Running")} ${mcState.done}/${mcState.total}…` : `${t("完成", "Done")}: ${mc.length} ${t("次运行", "runs")}`} · {t("在", "computed in a")} {mcState.mode === "worker" ? t("Web Worker 中计算（不阻塞界面）", "Web Worker (UI stays responsive)") : t("主线程中计算（Worker 不可用）", "main thread (worker unavailable)")}{mcState.stale ? t("；显示的是上一次结果", "; showing the previous result") : ""}</p>
+            <JobStatus testId="res-mc-status" running={mcState.running} done={mcState.done} total={mcState.total} mode={mcState.mode} stale={mcState.stale} count={mc.length} />
             <Bars data={hist} xKey="bin" height={160} label="mc histogram" series={[{ key: "n", label: t("末值频数", "final-value count") }]} />
             <Table testId="res-mc" dense head={["n", "mean", "median", "variance", "p05", "p25", "p75", "p95"]} rows={[[d.n, f2(d.mean, 4), f2(d.median, 4), f2(d.variance, 6), f2(d.p05, 3), f2(d.p25, 3), f2(d.p75, 3), f2(d.p95, 3)]]} />
             <Button size="sm" onClick={() => downloadCSV(`monte-carlo-${stamp()}.csv`, mc.map((r) => ({ ...r, variable: key, data_type: "synthetic" })))}>CSV</Button>
@@ -191,7 +191,7 @@ function Methodology() {
 function Encyclopedia() {
   const { t } = useT();
   const [q, setQ] = useState("");
-  const refs = REFERENCES.filter((r) => r.topic === "society" || r.id === "marwan-2007" || r.id === "eckmann-1987");
+  const refs = REFERENCES.filter((r) => r.topic === "society" || r.id === "marwan-2007" || r.id === "eckmann-1987" || r.id === "torrence-1998");
   const match = (e: (typeof ENCYCLOPEDIA)[number]) => !q.trim() || `${e.zh} ${e.en} ${e.dzh} ${e.den}`.toLowerCase().includes(q.trim().toLowerCase());
   return (
     <div className="space-y-4">

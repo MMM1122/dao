@@ -12,6 +12,7 @@ import { extractSeries, qualitySummary } from "@/lib/engines/civilization/valida
 import { STATE_KEYS, STATE_LABELS, type StateKey } from "@/lib/engines/civilization/types";
 import { downloadText, stamp } from "@/lib/storage/export";
 import { CivShell, Note, Table, NumberInput, f2, pct } from "./common";
+import { morletCWT } from "@/lib/engines/civilization/wavelet";
 
 type Source = "synthetic" | "simulation" | "dataset";
 
@@ -124,6 +125,7 @@ export function RecurrenceLab() {
               </div>
             </Panel>
           )}
+          {input.series[0] && input.series[0].length >= 16 && <WaveletPanel xs={input.series[0]} label={input.labels[0]} />}
           <Panel kicker="LIMITATIONS" title={t("方法局限", "Methodological limitations")}>
             <ul className="list-disc space-y-1 p-3 pl-7 text-xs leading-relaxed text-ink2">
               <li>{t("对角线结构可以由周期、也可以由缓慢变化或高自相关产生。", "Diagonal lines can come from periodicity, but also from slow change or strong autocorrelation.")}</li>
@@ -176,5 +178,55 @@ function PhasePlot({ X }: { X: number[][] }) {
       <text x="120" y="236" textAnchor="middle" fontSize="9" fill="var(--text2)">X₁</text>
       <text x="8" y="120" fontSize="9" fill="var(--text2)">X₂</text>
     </svg>
+  );
+}
+
+function WaveletPanel({ xs, label }: { xs: number[]; label: string }) {
+  const { t } = useT();
+  const res = useMemo(() => morletCWT(xs), [xs]);
+  const ref = useRef<HTMLCanvasElement>(null);
+  const n = xs.length, S = res.periods.length;
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv || !S) return;
+    cv.width = n; cv.height = S;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const css = getComputedStyle(document.documentElement);
+    const hex = (v: string, fb: [number, number, number]) => { const m = css.getPropertyValue(v).trim().match(/^#([0-9a-f]{6})$/i); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) as [number, number, number] : fb; };
+    const lo = hex("--bg", [16, 21, 16]), hi = hex("--gold", [184, 163, 106]), top = hex("--lemon", [221, 232, 117]);
+    let max = 0;
+    for (const row of res.power) for (const v of row) max = Math.max(max, v);
+    const img = ctx.createImageData(n, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < n; i++) {
+      const v = max > 0 ? Math.log1p(9 * res.power[j][i] / max) / Math.log(10) : 0; // log scale in [0,1]
+      const c = v < 0.7 ? lo.map((a, q) => a + (hi[q] - a) * (v / 0.7)) : hi.map((a, q) => a + (top[q] - a) * ((v - 0.7) / 0.3));
+      const outside = res.periods[j] > res.coi[i];
+      const k = ((S - 1 - j) * n + i) * 4; // long periods at the top
+      img.data[k] = outside ? c[0] * 0.35 + lo[0] * 0.65 : c[0]; img.data[k + 1] = outside ? c[1] * 0.35 + lo[1] * 0.65 : c[1]; img.data[k + 2] = outside ? c[2] * 0.35 + lo[2] * 0.65 : c[2]; img.data[k + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [res, n, S]);
+  const peaks = res.global.map((g, j) => ({ g, p: res.periods[j], j })).filter((x) => x.j > 0 && x.j < S - 1 && x.g >= res.global[x.j - 1] && x.g >= res.global[x.j + 1]).sort((a, b) => b.g - a.g).slice(0, 3);
+  return (
+    <Panel kicker="WAVELET (P1)" title={t("Morlet 小波时频图", "Morlet wavelet scalogram")}>
+      <div className="space-y-2 p-3">
+        {res.constant ? <Note kind="warn">{t("常数序列：没有可分析的变化。", "Constant series: no variation to analyse.")}</Note> : (
+          <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
+            <div>
+              <div className="flex gap-2">
+                <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[9px] text-ink2"><span>{res.periods[S - 1]?.toFixed(0)}</span><span>{res.periods[Math.floor(S / 2)]?.toFixed(0)}</span><span>{res.periods[0]?.toFixed(1)}</span></div>
+                <canvas ref={ref} className="h-56 w-full border border-line [image-rendering:pixelated]" role="img" aria-label={t(`${label} 的小波功率：横轴为时间，纵轴为周期（对数），暗区为边缘效应影响区`, `Wavelet power of ${label}: x = time, y = period (log scale); dimmed area is affected by edge effects`)} data-testid="wavelet-canvas" />
+              </div>
+              <p className="mt-1 text-[10px] text-ink2">{t("纵轴：周期（时间单位，对数刻度，上长下短）· 亮 = 高功率 · 暗区 = 影响锥之外（边缘效应）", "y: period (time units, log scale, long at top) · bright = high power · dimmed = outside the cone of influence (edge effects)")}</p>
+            </div>
+            <div className="text-xs">
+              <Table dense testId="wavelet-peaks" head={[t("全局谱峰值周期", "Global-spectrum peak period"), t("平均功率/σ²", "Mean power/σ²")]} rows={peaks.map((x) => [f2(x.p, 1), f2(x.g, 2)])} />
+              <p className="mt-2 text-[11px] leading-relaxed text-ink2">{t("Morlet 小波 ω₀ = 6，按方差归一化（Torrence & Compo 1998）。只显示周期在何时较强；没有做红噪声显著性检验，周期性的视觉印象不等于确定性周期。", "Morlet wavelet, ω₀ = 6, normalized by variance (Torrence & Compo 1998). It shows when periodic power is strong; no red-noise significance test is performed, and a visual impression of periodicity is not a deterministic cycle.")}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </Panel>
   );
 }

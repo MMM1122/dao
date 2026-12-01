@@ -9,7 +9,8 @@ import { generateNetwork, diffuse, centrality, runAgenda, NETWORK_TYPES, TOPICS,
 import { pearson } from "@/lib/engines/civilization/statistics";
 import { downloadCSV, stamp } from "@/lib/storage/export";
 import { CivShell, Note, Table, NumberInput, f2, pct } from "./common";
-import { useCiv } from "@/stores/civilization";
+import { useCiv, useTrajectory } from "@/stores/civilization";
+import { Toggle } from "./common";
 import { normalizeStakeholders } from "@/lib/engines/civilization/power";
 
 const NET_LABELS: Record<NetworkType, [string, string]> = { star: ["中心化星形", "Centralized star"], distributed: ["分布式", "Distributed"], modular: ["模块化社群", "Modular communities"], random: ["随机", "Random"], corePeriphery: ["核心–边缘", "Core–periphery"] };
@@ -165,6 +166,10 @@ function AgendaExperiment() {
 function IntegratedLink() {
   const { t, p } = useT();
   const { config, setConfig } = useCiv();
+  const tr = useTrajectory();
+  const info = config.information;
+  const setInfo = (patch: Partial<typeof info>) => setConfig((c) => ({ ...c, information: { ...c.information, ...patch } }));
+  const cov = tr.ticks.map((tk) => ({ t: tk.t + 1, coverage: tk.infoCoverage ?? null, diversity: tk.exposureDiversity ?? null, access: tk.knowledgeAccess }));
   const N = normalizeStakeholders(config.stakeholders);
   const mean = config.stakeholders.reduce((a, s, i) => a + N.pop[i] * s.informationAccess, 0);
   return (
@@ -179,8 +184,27 @@ function IntegratedLink() {
         <div className="space-y-2 text-xs text-ink2">
           <p>{t("人口加权平均信息获取：", "Population-weighted mean information access: ")}<span className="font-mono text-lemon" data-testid="info-mean">{mean.toFixed(3)}</span></p>
           <p className="font-mono text-[11px]">knowledgeAccess = 0.25 + 0.3·e_info + 0.2·techAccess + 0.1·(1 − infoConcentration) + 0.15·meanInfoAccess</p>
-          <p>{t("effectiveKnowledge = knowledgeStock × knowledgeAccess，进入生产、承载力、创新与 AI 新任务创造。信息集中度 = 叙事权力份额的归一化 HHI（见权力页）。上方网络实验是独立的结构演示，不直接写入集成模型。", "effectiveKnowledge = knowledgeStock × knowledgeAccess, which enters production, carrying capacity, innovation and AI new-task creation. Information concentration = normalized HHI of narrative-power shares (see Power). The network experiment above is a separate structural demonstration and does not write into the integrated model.")}</p>
+          <p>{t("effectiveKnowledge = knowledgeStock × knowledgeAccess，进入生产、承载力、创新与 AI 新任务创造。信息集中度 = 叙事权力份额的归一化 HHI（见权力页）。上方网络实验是独立的结构演示；下方的“逐步耦合”才会写入集成模型。", "effectiveKnowledge = knowledgeStock × knowledgeAccess, which enters production, carrying capacity, innovation and AI new-task creation. Information concentration = normalized HHI of narrative-power shares (see Power). The network experiment above is a separate structural demonstration; only the tick-by-tick coupling below writes into the integrated model.")}</p>
         </div>
+      </div>
+      <div className="space-y-3 border-t border-line p-3" data-testid="info-coupling">
+        <Toggle label={t("逐步耦合：每个时间步在合成人口网络上传播一条消息，用其覆盖率替代平均信息获取", "Tick-by-tick coupling: each step a message diffuses over a synthetic population network, and its coverage replaces mean information access")} checked={info.enabled} onChange={(v) => setInfo({ enabled: v })} testId="info-coupling-toggle" />
+        {info.enabled && (
+          <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+            <div className="space-y-2">
+              <Select label={t("网络结构", "Network structure")} value={info.networkType} onChange={(v) => setInfo({ networkType: v })} options={NETWORK_TYPES.map((k) => ({ value: k, label: t(...NET_LABELS[k]) }))} testId="info-coupling-type" />
+              <Slider label={t("节点数", "Nodes")} value={info.nodes} min={10} max={80} step={1} onChange={(v) => setInfo({ nodes: v })} />
+              <Slider label={t("连通度", "Connectivity")} value={info.connectivity} min={0} max={1} onChange={(v) => setInfo({ connectivity: v })} />
+              <Slider label={t("每步传播轮数", "Rounds per step")} value={info.rounds} min={1} max={15} step={1} onChange={(v) => setInfo({ rounds: v })} />
+              <Slider label={t("核实成本", "Verification cost")} value={info.verificationCost} min={0} max={1} onChange={(v) => setInfo({ verificationCost: v })} />
+              <Slider label={t("注意力容量", "Attention capacity")} value={info.attention} min={0} max={1} onChange={(v) => setInfo({ attention: v })} />
+            </div>
+            <div className="min-w-0">
+              <TimeSeries data={cov} xKey="t" yDomain={[0, 1]} height={200} label="coupled coverage" series={[{ key: "coverage", label: t("网络覆盖率", "Network coverage") }, { key: "diversity", label: t("暴露多样性", "Exposure diversity") }, { key: "access", label: t("知识可及", "Knowledge access") }]} />
+              <p className="text-[11px] leading-relaxed text-ink2">{t("同一张网络（固定种子）贯穿整个模拟；节点的信息获取随利益相关者信息获取与信息支出变化，受众触达随叙事权力集中度变化。两个信息源：度最高与度最低的节点。每步的传播使用独立的随机流，不消耗外部冲击序列，因此反事实分支的干预前历史仍然完全相同。", "The same network (fixed seed) is used for the whole run; node access follows stakeholder information access and information spending, and audience reach follows narrative-power concentration. Two sources: the highest- and lowest-degree nodes. Each step's diffusion uses its own random stream and never consumes the exogenous shock series, so counterfactual pre-intervention histories stay identical.")}</p>
+            </div>
+          </div>
+        )}
       </div>
     </Panel>
   );
