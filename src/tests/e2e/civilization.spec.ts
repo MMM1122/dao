@@ -149,3 +149,45 @@ test.describe("Civilization Runtime", () => {
     await expect(page.getByText("civilization").first()).toBeVisible();
   });
 });
+
+test.describe("Civilization Runtime — persistence, change points, bargaining, worker", () => {
+  test("the shared configuration survives a reload; reset clears it", async ({ page }) => {
+    await page.goto("/lab/civilization/dynamics");
+    await page.getByTestId("civ-seed").fill("4242");
+    await page.getByTestId("civ-mechanism").selectOption("equal");
+    await page.reload();
+    await expect(page.getByTestId("civ-seed")).toHaveValue("4242");
+    await expect(page.getByTestId("civ-mechanism")).toHaveValue("equal");
+    await page.getByTestId("civ-reset").click();
+    await page.reload();
+    await expect(page.getByTestId("civ-seed")).toHaveValue("20261130");
+  });
+
+  test("history: change-point detection marks years on the synthetic demo", async ({ page }) => {
+    await page.goto("/lab/civilization/history");
+    await page.getByTestId("hist-demo").click();
+    await page.getByTestId("hist-cp-toggle").check();
+    await expect(page.getByTestId("hist-cp-years")).toBeVisible();
+    await expect(page.getByTestId("hist-cp")).toContainText(/σ̂/);
+  });
+
+  test("governance: Nash bargaining table and procedure feed the integrated simulation", async ({ page }) => {
+    await page.goto("/lab/civilization/governance");
+    await expect(page.getByTestId("gov-bargain").locator("tbody tr")).toHaveCount(7);
+    await page.getByTestId("gov-procedure").selectOption("bargaining");
+    await page.getByTestId("civnav-dynamics").click();
+    await page.getByTestId("civ-step").click();
+    await page.getByTestId("civ-tab").getByRole("tab", { name: /运行日志|Runtime logs/ }).click();
+    await expect(page.getByTestId("civ-logs")).toContainText("procedure=bargaining");
+  });
+
+  test("research: Monte Carlo runs in a Web Worker and completes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/lab/civilization/research");
+    await expect(page.getByTestId("res-mc-status")).toContainText(/完成|Done/, { timeout: 20000 });
+    await expect(page.getByTestId("res-mc-status")).toContainText(/Web Worker/); // mode after completion: no fallback happened
+    await expect(page.getByTestId("res-mc").locator("tbody td").first()).toHaveText("20");
+    expect(errors).toEqual([]);
+  });
+});

@@ -183,3 +183,62 @@ export function weightSensitivity(cands: Record<Objective, number>[], rng: () =>
 }
 
 export const policyIndex = (k: PolicyKey) => POLICY_KEYS.indexOf(k);
+
+/* ───────── Negotiation: asymmetric Nash bargaining (P1) ───────── */
+export interface BargainResult {
+  ok: boolean;
+  error?: string;
+  shares: number[];
+  utilities: number[]; // a_i · s, a_i = p_i / max(p_i)
+  threat: number[]; // d_i = min over available options of a_i (all budget to i's least-preferred option)
+  gains: number[]; // u_i − d_i
+  excluded: number[]; // indifferent stakeholders (no gain possible) — reported, not silently dropped
+  iterations: number;
+  kktGap: number; // max_k g_k − Σ s_k g_k  (0 at the optimum)
+}
+
+/**
+ * Asymmetric Nash bargaining over budget shares s on the simplex of available options:
+ *   maximize  Σ_i w_i · ln(u_i(s) − d_i),   u_i(s) = Σ_k a_{i,k} s_k,   a_{i,k} = p_{i,k} / max_k p_{i,k}
+ * Bargaining power w_i = the decision weights of the chosen mechanism. Threat point d_i = what i
+ * would receive if the whole budget went to its least-preferred available option.
+ * Solved by exponentiated-gradient ascent (the objective is concave). Min/max share constraints are not
+ * supported by this procedure (explicit error instead of silently ignoring them).
+ */
+export function nashBargain(prefs: number[][], weights: number[], available: boolean[], opts: { iterations?: number; tol?: number; init?: number[] } = {}): BargainResult {
+  const K = available.length;
+  const zero = new Array(K).fill(0);
+  const fail = (error: string): BargainResult => ({ ok: false, error, shares: zero, utilities: [], threat: [], gains: [], excluded: [], iterations: 0, kktGap: NaN });
+  const idx = available.map((a, k) => (a ? k : -1)).filter((k) => k >= 0);
+  if (!idx.length) return fail("no option reaches the decision stage");
+  const W = shares(weights).s;
+  const A = prefs.map((row) => { const m = Math.max(...row); return m > 0 ? row.map((v) => v / m) : row.map(() => 0); });
+  const threat = A.map((a) => Math.min(...idx.map((k) => a[k])));
+  const best = A.map((a) => Math.max(...idx.map((k) => a[k])));
+  const excluded = A.map((_, i) => i).filter((i) => best[i] - threat[i] < 1e-12 || W[i] <= 0);
+  const active = A.map((_, i) => i).filter((i) => !excluded.includes(i));
+  // warm start (e.g. previous tick's solution), kept strictly interior so every available option can still move
+  const init = opts.init && opts.init.length === K ? opts.init.map((v, k) => (available[k] ? Math.max(v, 1e-6) : 0)) : null;
+  const z0 = init ? init.reduce((a, b) => a + b, 0) : 0;
+  let s = init && z0 > 0 ? init.map((v) => v / z0) : available.map((a) => (a ? 1 / idx.length : 0));
+  const u = (i: number) => A[i].reduce((acc, v, k) => acc + v * s[k], 0);
+  const grad = () => idx.map((k) => active.reduce((g, i) => g + (W[i] * A[i][k]) / Math.max(u(i) - threat[i], 1e-15), 0));
+  const maxIt = opts.iterations ?? 4000, tol = opts.tol ?? 1e-7;
+  let it = 0, gap = Infinity;
+  if (active.length) {
+    for (; it < maxIt; it++) {
+      const g = grad();
+      const avg = g.reduce((acc, v, j) => acc + v * s[idx[j]], 0);
+      gap = Math.max(...g) - avg;
+      if (gap < tol) break;
+      const gmax = Math.max(...g.map(Math.abs)) || 1;
+      const eta = 0.5 / gmax;
+      const next = idx.map((k, j) => s[k] * Math.exp(eta * (g[j] - avg)));
+      const Z = next.reduce((a, b) => a + b, 0);
+      s = available.map(() => 0);
+      idx.forEach((k, j) => (s[k] = next[j] / Z));
+    }
+  } else gap = 0;
+  const utilities = A.map((_, i) => u(i));
+  return { ok: true, shares: s, utilities, threat, gains: utilities.map((v, i) => v - threat[i]), excluded, iterations: it, kktGap: gap };
+}

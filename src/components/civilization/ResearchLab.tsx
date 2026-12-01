@@ -7,7 +7,7 @@ import { Button, Panel, Slider, Select, Segmented, Mono, Tag, Flash, useFlash } 
 import { Bars, TimeSeries } from "@/components/charts";
 import { useNotebook } from "@/stores/notebook";
 import { useCiv, useTrajectory } from "@/stores/civilization";
-import { monteCarlo, simulate, generateExogenous, PIPELINE, INSTITUTIONAL_DELAY, SPEND_HALF_SATURATION, STAKEHOLDER_DEPRECIATION, RETAINED_INVESTMENT, SAVING_CURVATURE, MAX_STEPS } from "@/lib/engines/civilization/dynamics";
+import { simulate, generateExogenous, PIPELINE, INSTITUTIONAL_DELAY, SPEND_HALF_SATURATION, STAKEHOLDER_DEPRECIATION, RETAINED_INVESTMENT, SAVING_CURVATURE, MAX_STEPS } from "@/lib/engines/civilization/dynamics";
 import { POWER_RATES } from "@/lib/engines/civilization/power";
 import { describe } from "@/lib/engines/civilization/statistics";
 import { histogram } from "@/lib/statistics/stats";
@@ -16,6 +16,7 @@ import { ENCYCLOPEDIA, ENC_GROUPS } from "@/data/civilization/encyclopedia";
 import { REFERENCES } from "@/data/references";
 import { downloadCSV, downloadJSON, stamp } from "@/lib/storage/export";
 import { CivShell, Note, Table, f2 } from "./common";
+import { useMonteCarlo } from "./useMonteCarlo";
 
 const QUESTIONS: { zh: string; en: string; iv: string; dv: string; controls: string; href: string }[] = [
   { zh: "相似的结构约束能否产生相似的社会结果？", en: "Can similar structural constraints produce similar social outcomes?", iv: "resourceCapacity, resourceRegeneration", dv: "socialPressure, inequality", controls: "seed set, stakeholders, mechanism", href: "/lab/civilization/dynamics" },
@@ -61,7 +62,8 @@ function Workspace() {
   const [key, setKey] = useState<StateKey>("publicWellbeing");
   const [param, setParam] = useState<string>("env:environmentalVolatility");
   const q = QUESTIONS[qi];
-  const mc = useMemo(() => monteCarlo(config, runs, key), [config, runs, key]);
+  const mcState = useMonteCarlo(config, runs, key);
+  const mc = mcState.runs;
   const d = describe(mc.map((r) => r.final));
   const hist = histogram(mc.map((r) => r.final), 10).map((b) => ({ bin: b.x0.toFixed(2), n: b.count }));
   const sens = useMemo(() => {
@@ -102,8 +104,9 @@ function Workspace() {
           <div className="space-y-2 p-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <Select label={t("变量", "Variable")} value={key} onChange={setKey} options={STATE_KEYS.map((k) => ({ value: k, label: p(STATE_LABELS[k]) }))} testId="res-var" />
-              <Slider label={t("运行次数", "Runs")} value={runs} min={5} max={60} step={5} onChange={setRuns} />
+              <Slider label={t("运行次数", "Runs")} value={runs} min={5} max={100} step={5} onChange={setRuns} testId="res-runs" />
             </div>
+            <p className="text-[11px] text-ink2" data-testid="res-mc-status">{mcState.running ? `${t("计算中", "Running")} ${mcState.done}/${mcState.total}…` : `${t("完成", "Done")}: ${mc.length} ${t("次运行", "runs")}`} · {t("在", "computed in a")} {mcState.mode === "worker" ? t("Web Worker 中计算（不阻塞界面）", "Web Worker (UI stays responsive)") : t("主线程中计算（Worker 不可用）", "main thread (worker unavailable)")}{mcState.stale ? t("；显示的是上一次结果", "; showing the previous result") : ""}</p>
             <Bars data={hist} xKey="bin" height={160} label="mc histogram" series={[{ key: "n", label: t("末值频数", "final-value count") }]} />
             <Table testId="res-mc" dense head={["n", "mean", "median", "variance", "p05", "p25", "p75", "p95"]} rows={[[d.n, f2(d.mean, 4), f2(d.median, 4), f2(d.variance, 6), f2(d.p05, 3), f2(d.p25, 3), f2(d.p75, 3), f2(d.p95, 3)]]} />
             <Button size="sm" onClick={() => downloadCSV(`monte-carlo-${stamp()}.csv`, mc.map((r) => ({ ...r, variable: key, data_type: "synthetic" })))}>CSV</Button>

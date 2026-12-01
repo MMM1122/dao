@@ -23,7 +23,7 @@ This document covers the model, its governance mechanisms, data sources, assumpt
 
 Engines (pure TypeScript, no React) live in `src/lib/engines/civilization/`:
 `types`, `dynamics`, `power`, `governance`, `evaluation`, `aiEconomy`, `information`, `evolution`, `interactions`, `recurrence`, `statistics`, `counterfactual`, `validation`, `random`.
-Shared state lives in `src/stores/civilization.ts`. It is in memory only: one `SimConfig` that every sub-lab edits. It resets on a full page reload; export or import the configuration as JSON to keep it.
+Shared state lives in `src/stores/civilization.ts`: one `SimConfig` that every sub-lab edits. The configuration (fictional and non-personal), the scenario id and the counterfactual branches are saved in this browser's `localStorage` (`undefined.civilization.v1`). Stored or imported configurations are validated, and missing fields are filled with defaults (`normalizeConfig`). **Reset** clears the saved configuration. Imported CSV datasets and the playback cursor are never persisted.
 
 ## 2. Integrated model
 
@@ -148,10 +148,20 @@ Allocation(k) = Budget · Σ_i w_i · p_{i,k} / Σ_i w_i         (each p_i norma
 ```
 With constraints enabled, $`s_k = \text{clamp}(c\cdot\text{raw}_k,\ \min_k,\ \max_k)`$, and the scale $`c`$ is found by bisection so that $`\sum s_k = 1`$. Constraints are infeasible when Σmin > 1, when Σmax < 1, when min > max, or when an option with a minimum share fails to reach the decision stage. Infeasible constraints produce an **explicit error**, and the integrated simulation halts at that step. The budget is never silently changed. Tests verify nonnegativity, the budget sum and the bounds.
 
+**Negotiation: asymmetric Nash bargaining.** Set the procedure to `bargaining` (Governance page) to use it inside the integrated simulation.
+```
+maximize  Σ_i w_i · ln(u_i(s) − d_i),   u_i(s) = Σ_k a_{i,k} s_k,   a_i = p_i / max_k p_{i,k},   d_i = min_k a_{i,k}
+```
+* Bargaining power $`w_i`$ is the decision weight of the chosen mechanism.
+* The threat point $`d_i`$ is the utility if the whole budget went to $`i`$'s least-preferred available option.
+* Indifferent parties, whose gain is necessarily zero, are reported and excluded from the product.
+* The problem is solved by exponentiated-gradient ascent on the simplex, with a KKT gap reported (the objective is concave). Each tick is warm-started from the previous solution.
+* Min/max constraints are **not** supported by this procedure. Enabling both stops the simulation with an explicit error.
+* Tests check the analytic case: weights $`(0.75, 0.25)`$ with opposed preferences give shares $`(0.75, 0.25)`$.
+
 Other procedures, distinct from allocation:
 * **Plurality vote** (discrete choice): each group's full weight goes to its top available option.
 * **Consensus**: options that every group rates at least θ × its own maximum.
-* Negotiation and bargaining are deferred (P2).
 
 **Agenda filtering.**
 ```
@@ -238,6 +248,11 @@ DET = share of recurrent off-diagonal points on diagonal lines of length ≥ 2
 * Optional interpolation is linear and interior-only. It is marked as interpolated and excluded from all statistics.
 * Autocorrelation is computed only for equally spaced series.
 
+**Change-point detection (P1).** Binary segmentation for shifts in the mean, with squared-error cost. A split is accepted when the cost reduction exceeds $`\beta\,\hat\sigma^2\ln n`$, where $`\hat\sigma = \text{median}|\Delta x|/(0.6745\sqrt2)`$. The method:
+* uses a minimum segment length and observed values only, in order;
+* cuts a trend into several steps;
+* is descriptive only: no p-values, no causal claims.
+
 **Comparison** uses years observed in both series and shows raw and transformed data separately.
 * Raw-scale metrics are disabled when units differ or are unspecified.
 * Metrics: Pearson r (with n, not adjusted for autocorrelation), Euclidean distance, DTW, and periodogram dominant period (for regular, gap-free series only).
@@ -260,7 +275,7 @@ Seed sensitivity reports the distribution of the post-intervention mean differen
 The workspace offers:
 * ten experiment questions, each with independent, dependent and control variables, assumptions, seed, sample size, outcome measure and limitations;
 * hypothesis and notes saved to the notebook (module `civilization`);
-* Monte Carlo over seeds: mean, median, variance and percentiles, plus a histogram;
+* Monte Carlo over seeds (up to 100 runs), run in a **Web Worker** with progress reporting and a main-thread fallback. Results are identical in both modes because they use the same seeds. The page reports mean, median, variance and percentiles, plus a histogram;
 * one-parameter sensitivity with the same shocks;
 * a Methodology inspector (pipeline, equations, coefficients, clipping report, statistical rules);
 * a bilingual encyclopedia of 32 concepts with verified references.
@@ -312,22 +327,21 @@ The workspace offers:
 * Governance mechanisms aggregate preferences that are themselves fixed inputs; preference change and persuasion are not modelled.
 * The information network experiment is not coupled tick-by-tick to the integrated model. Only stakeholder information access, information spending and narrative-power concentration are.
 * The AI submodel is a stylized task framework and makes no labour-market forecast.
-* Recurrence and comparison statistics are descriptive. There is no inference, change-point detection or wavelet analysis.
-* The shared configuration resets on full page reload. Use Export/Import config.
-* Simulations run on the main thread with documented size limits: at most 600 steps, at most 100 Monte Carlo runs, at most 600 recurrence points and at most 80 network nodes. There are no Web Workers.
+* Recurrence, comparison and change-point statistics are descriptive. There is no inference and no wavelet analysis.
+* Only the research Monte Carlo runs in a Web Worker. All other computation runs on the main thread within documented size limits: at most 600 steps, at most 100 Monte Carlo runs, at most 600 recurrence points and at most 80 network nodes.
 
 ## 16. Roadmap
 
 * **P1 deferred**:
-  * change-point detection and wavelets;
-  * Web Workers for large Monte Carlo runs;
-  * persisted shared configuration;
+  * wavelet analysis;
+  * Web Workers for the remaining heavy views (governance comparison, AI seed checks, counterfactual sensitivity);
   * tick-by-tick coupling of the diffusion network to the integrated model;
   * verified bundled datasets, when licenses and download access allow.
+* **Done since V2 launch**: persisted shared configuration, change-point detection, Nash-bargaining negotiation, Monte Carlo in a Web Worker.
 * **P2**:
   * multi-agent and multi-civilization societies;
   * endogenous stakeholder and coalition formation;
-  * game-theoretic bargaining and negotiation;
+  * strategic (non-cooperative) bargaining and coalition games;
   * institutional evolution and cultural transmission;
   * empirical calibration against Seshat or Maddison;
   * formal model comparison;

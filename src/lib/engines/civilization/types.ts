@@ -142,6 +142,8 @@ export interface HybridWeights { population: number; expertise: number; authorit
 
 export interface GovernanceConfig {
   mechanism: Mechanism;
+  /** "allocation": weighted average of preferences; "bargaining": asymmetric Nash bargaining with the mechanism's weights as bargaining power. */
+  procedure: "allocation" | "bargaining";
   hybrid: HybridWeights;
   constraintsEnabled: boolean;
   minShare: Record<PolicyKey, number>;

@@ -2,12 +2,12 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
-import { Button, Panel, Select, Empty } from "@/components/ui";
+import { Button, Panel, Select, Empty, Slider } from "@/components/ui";
 import { TimeSeries } from "@/components/charts";
 import { SaveToNotebook } from "@/components/layout/LabShell";
 import { useCiv } from "@/stores/civilization";
 import { importCSV, extractSeries, interpolate, qualitySummary, syntheticDemoCSV, type SeriesPoint } from "@/lib/engines/civilization/validation";
-import { describe, acf, pearson, euclidean, dtw, zscore, periodogram } from "@/lib/engines/civilization/statistics";
+import { describe, acf, pearson, euclidean, dtw, zscore, periodogram, changePoints } from "@/lib/engines/civilization/statistics";
 import { DATA_SOURCES } from "@/data/civilization/sources";
 import { downloadCSV, stamp } from "@/lib/storage/export";
 import { CivShell, Note, Table, Toggle, f2 } from "./common";
@@ -20,6 +20,9 @@ export function HistoryLab() {
   const [key2, setKey2] = useState("");
   const [interp, setInterp] = useState(false);
   const [standardize, setStandardize] = useState(true);
+  const [cpOn, setCpOn] = useState(false);
+  const [cpBeta, setCpBeta] = useState(2);
+  const [cpMin, setCpMin] = useState(3);
 
   const keys = useMemo(() => {
     if (!dataset) return [];
@@ -62,6 +65,9 @@ export function HistoryLab() {
   const r = pearson(cmp.a, cmp.b);
   const peak = (s: SeriesPoint[]) => { const qq = qualitySummary(s); if (!qq.regular || qq.missing || s.length < 8) return null; const pg = periodogram(s.map((p) => p.value as number)); const best = pg.reduce((x, y) => (y.power > x.power ? y : x), pg[0]); return best ? best.period * (qq.minGap ?? 1) : null; };
 
+  const obsPts = s1.filter((p) => p.value !== null);
+  const cp = cpOn && obsPts.length >= 2 * cpMin ? changePoints(obsPts.map((p) => p.value as number), { beta: cpBeta, minSize: cpMin }) : null;
+  const cpYears = cp ? cp.changes.map((i) => obsPts[i].year) : [];
   const chart1 = shown.map((p) => ({ year: p.year, observed: p.interpolated ? null : p.value, interpolated: p.interpolated ? p.value : null, lower: p.lower ?? null, upper: p.upper ?? null }));
   const chart2raw = [...new Set([...s1.map((p) => p.year), ...s2.map((p) => p.year)])].sort((a, b) => a - b).map((y) => ({ year: y, a: s1.find((p) => p.year === y)?.value ?? null, b: s2.find((p) => p.year === y)?.value ?? null }));
   const chart2z = cmp.years.map((y, i) => ({ year: y, a: cmp.za[i], b: cmp.zb[i] }));
@@ -118,8 +124,22 @@ export function HistoryLab() {
               <Panel kicker="EXPLORER" title={t("实体与变量", "Entity & variable")} actions={<Toggle label={t("显示线性插值（仅显示，已标注）", "Show linear interpolation (display only, marked)")} checked={interp} onChange={setInterp} testId="hist-interp" />}>
                 <div className="space-y-3 p-3">
                   <Select label={t("序列", "Series")} value={k1} onChange={setKey} options={keys.map((k) => ({ value: k.value, label: k.label }))} testId="hist-series" />
-                  <TimeSeries data={chart1} xKey="year" height={240} label="historical series" xLabel={t("年份（按实际间隔）", "year (actual spacing)")} series={[{ key: "observed", label: t("观测值", "Observed"), width: 2 }, { key: "interpolated", label: t("插值（非观测）", "Interpolated (not observed)"), styleIndex: 5 }, { key: "lower", label: t("下界", "Lower bound"), styleIndex: 3 }, { key: "upper", label: t("上界", "Upper bound"), styleIndex: 3 }]} />
+                  <TimeSeries data={chart1} xKey="year" height={240} label="historical series" refXs={cpYears} xLabel={t("年份（按实际间隔）", "year (actual spacing)")} series={[{ key: "observed", label: t("观测值", "Observed"), width: 2 }, { key: "interpolated", label: t("插值（非观测）", "Interpolated (not observed)"), styleIndex: 5 }, { key: "lower", label: t("下界", "Lower bound"), styleIndex: 3 }, { key: "upper", label: t("上界", "Upper bound"), styleIndex: 3 }]} />
                   <MissingStrip points={shown} />
+                  <div className="space-y-2 border border-line p-2" data-testid="hist-cp">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <Toggle label={t("变点检测（均值偏移，P1）", "Change-point detection (mean shifts, P1)")} checked={cpOn} onChange={setCpOn} testId="hist-cp-toggle" />
+                      {cpOn && <div className="w-44"><Slider label={t("惩罚 β", "Penalty β")} value={cpBeta} min={0.5} max={8} step={0.5} onChange={setCpBeta} /></div>}
+                      {cpOn && <div className="w-44"><Slider label={t("最小段长", "Min segment")} value={cpMin} min={2} max={20} step={1} onChange={setCpMin} /></div>}
+                    </div>
+                    {cpOn && (cp ? (
+                      <>
+                        <p className="text-xs text-ink2">{t("检测到的变点（年份）：", "Detected change points (years): ")}<span className="font-mono text-lemon" data-testid="hist-cp-years">{cpYears.length ? cpYears.join(", ") : t("无", "none")}</span> · σ̂ = {f2(cp.sigma, 4)} · {t("门槛", "threshold")} = {f2(cp.penalty, 4)}</p>
+                        <Table dense head={[t("段", "Segment"), t("年份", "Years"), "n", t("均值", "Mean")]} rows={cp.segments.map((sg, i) => [i + 1, `${obsPts[sg.start].year}–${obsPts[sg.end - 1].year}`, sg.end - sg.start, f2(sg.mean, 4)])} />
+                        <p className="text-[11px] text-ink2">{t("二分分割，平方误差代价；当代价下降 > β·σ̂²·ln n 时接受分割。只用观测值，按顺序而非年份间隔；趋势会被切成多个小段；结果是描述性的，不是显著性检验，也不说明变化的原因。", "Binary segmentation with squared-error cost; a split is accepted when the cost reduction exceeds β·σ̂²·ln n. Uses observed values only, in order (not year spacing); trends get cut into several small steps; results are descriptive, not significance tests, and say nothing about causes.")}</p>
+                      </>
+                    ) : <p className="text-xs text-ink2">{t("观测值不足。", "Not enough observations.")}</p>)}
+                  </div>
                   <div className="grid gap-3 lg:grid-cols-2">
                     <Table testId="hist-quality" head={[t("数据质量", "Data quality"), t("值", "Value")]} rows={[
                       [t("年份范围", "Year range"), `${q.firstYear ?? "—"} – ${q.lastYear ?? "—"}`], [t("观测 / 总数", "Observed / total"), `${q.observed} / ${q.total}`], [t("缺失", "Missing"), q.missing],

@@ -31,7 +31,7 @@ import {
   type DistributionConfig, type Exogenous, type PolicyKey, type PowerDim, type StateKey, type AIEconomyState,
 } from "./types";
 import { normalizeStakeholders, effectiveInfluence, updatePowerShares, withPower, DEFAULT_STAKEHOLDERS, DEFAULT_POWER_WEIGHTS, type PowerWeights } from "./power";
-import { decisionWeights, agendaFilter, allocate } from "./governance";
+import { decisionWeights, agendaFilter, allocate, nashBargain } from "./governance";
 import { aiStep, DEFAULT_AI, type AIStepResult } from "./aiEconomy";
 
 export const INSTITUTIONAL_DELAY = 3;
@@ -184,6 +184,7 @@ export function simulate(config: SimConfig, interventions: readonly Intervention
   let revenue = config.distribution.taxRate * S.economicOutput; // budget available at t=0
   let retained = 0;
   let adoption = 0, newTasks = 0, employment = 1;
+  let lastBargain: number[] | null = null;
   let error: string | undefined;
   let haltedAt: number | undefined;
 
@@ -221,7 +222,16 @@ export function simulate(config: SimConfig, interventions: readonly Intervention
     const ag = governance.agendaEnabled ? agendaFilter(N.prefs, N.dims.agendaSettingPower, governance.agendaCapacity) : { visibility: POLICY_KEYS.map(() => 1), available: POLICY_KEYS.map(() => true) };
     const constraints = governance.constraintsEnabled ? { min: POLICY_KEYS.map((k) => governance.minShare[k] ?? 0), max: POLICY_KEYS.map((k) => governance.maxShare[k] ?? 1) } : undefined;
     const budget = revenue;
-    const alloc = allocate(N.prefs, weights, ag.available, budget, constraints, N.pop);
+    const allocBase = allocate(N.prefs, weights, ag.available, budget, governance.procedure === "bargaining" ? undefined : constraints, N.pop);
+    let alloc = allocBase;
+    if (governance.procedure === "bargaining") {
+      if (constraints) alloc = { ...allocBase, ok: false, error: "min/max share constraints are not supported by the bargaining procedure" };
+      else {
+        const nb = nashBargain(N.prefs, weights, ag.available, { init: lastBargain ?? undefined });
+        if (nb.ok) lastBargain = nb.shares;
+        alloc = nb.ok ? { ...allocBase, shares: nb.shares, amounts: nb.shares.map((v) => v * budget) } : { ...allocBase, ok: false, error: nb.error };
+      }
+    }
     // 2 INFO — uses this tick's information spending and S(t)
     const spendInfo = alloc.ok ? alloc.amounts[POLICY_KEYS.indexOf("informationAccessibility")] : 0;
     const meanInfoAccess = sh.reduce((a, x, i) => a + N.pop[i] * x.informationAccess, 0);
@@ -239,7 +249,7 @@ export function simulate(config: SimConfig, interventions: readonly Intervention
     const policy = Object.fromEntries(POLICY_KEYS.map((k, i) => [k, alloc.shares[i]])) as Record<PolicyKey, number>;
     const amounts = Object.fromEntries(POLICY_KEYS.map((k, i) => [k, alloc.amounts[i]])) as Record<PolicyKey, number>;
     const e = Object.fromEntries(POLICY_KEYS.map((k) => [k, intensity(amounts[k])])) as Record<PolicyKey, number>;
-    L("DECIDE", `mechanism=${governance.mechanism} weights=[${weights.map(f3).join(", ")}]`);
+    L("DECIDE", `mechanism=${governance.mechanism} procedure=${governance.procedure} weights=[${weights.map(f3).join(", ")}]`);
     L("BUDGET", `budget=${f3(budget)} (revenue collected at t−1); Σ allocations=${f3(alloc.amounts.reduce((a, b) => a + b, 0))}`);
 
     // 7 PRODUCE
@@ -365,7 +375,7 @@ export const DEFAULT_INITIAL: CivilizationState = {
 };
 export const DEFAULT_ENV: Environment = { resourceCapacity: 0.9, resourceRegeneration: 0.08, environmentalVolatility: 0.3, externalShockMagnitude: 0.3, knowledgeDiffusion: 0.005, technologicalOpportunity: 0.5 };
 const fill = (v: number) => Object.fromEntries(POLICY_KEYS.map((k) => [k, v])) as Record<PolicyKey, number>;
-export const DEFAULT_GOVERNANCE: GovernanceConfig = { mechanism: "population", hybrid: { population: 1, expertise: 1, authority: 1, resources: 0, participation: 1 }, constraintsEnabled: false, minShare: fill(0), maxShare: fill(1), agendaEnabled: false, agendaCapacity: 5 };
+export const DEFAULT_GOVERNANCE: GovernanceConfig = { mechanism: "population", procedure: "allocation", hybrid: { population: 1, expertise: 1, authority: 1, resources: 0, participation: 1 }, constraintsEnabled: false, minShare: fill(0), maxShare: fill(1), agendaEnabled: false, agendaCapacity: 5 };
 export const DEFAULT_FEEDBACK: FeedbackSwitches = { resourceToPower: true, technologyToPower: true, narrativeToAgenda: true, competition: true, transparency: true, participation: true, oversight: true, coordinationBenefit: true };
 export const DEFAULT_DISTRIBUTION: DistributionConfig = { taxRate: 0.2, aiDividend: 0, transferMode: "universal", workingTimeReduction: 0 };
 
@@ -395,14 +405,20 @@ export const SCENARIOS: ScenarioPreset[] = [
   { id: "recovery", zh: "适应性恢复", en: "Adaptive Recovery", note: { zh: "高压低资源起步；适应与再分配有预算下限。", en: "Starts stressed; budget floors on adaptation and redistribution." }, apply: (c) => ({ ...c, initial: { ...c.initial, availableResources: 0.35, socialPressure: 0.7, institutionalCapacity: 0.25, socialTrust: 0.25 }, governance: { ...c.governance, constraintsEnabled: true, minShare: { ...c.governance.minShare, institutionalAdaptation: 0.2, redistribution: 0.15 } } }) },
 ];
 
-/** Monte Carlo over seeds (same configuration); seeds = base + r·7919. */
-export function monteCarlo(config: SimConfig, runs: number, key: StateKey, interventions: Intervention[] = []): { seed: number; final: number; mean: number }[] {
-  const out: { seed: number; final: number; mean: number }[] = [];
-  for (let r = 0; r < Math.min(Math.max(1, runs), 100); r++) {
-    const seed = (config.seed + r * 7919) >>> 0;
-    const tr = simulate({ ...config, seed }, interventions);
-    const xs = tr.states.map((s) => s[key]);
-    out.push({ seed, final: xs[xs.length - 1], mean: xs.reduce((a, b) => a + b, 0) / xs.length });
-  }
-  return out;
+export const MAX_MC_RUNS = 100;
+export const mcSeed = (base: number, r: number) => (base + r * 7919) >>> 0;
+export interface MCRun { seed: number; final: number; mean: number }
+
+/** One Monte Carlo run r (seed = base + r·7919). */
+export function monteCarloRun(config: SimConfig, r: number, key: StateKey, interventions: Intervention[] = []): MCRun {
+  const seed = mcSeed(config.seed, r);
+  const tr = simulate({ ...config, seed }, interventions);
+  const xs = tr.states.map((s) => s[key]);
+  return { seed, final: xs[xs.length - 1], mean: xs.reduce((a, b) => a + b, 0) / xs.length };
+}
+
+/** Monte Carlo over seeds (same configuration); seeds = base + r·7919, at most MAX_MC_RUNS runs. */
+export function monteCarlo(config: SimConfig, runs: number, key: StateKey, interventions: Intervention[] = []): MCRun[] {
+  const n = Math.min(Math.max(1, Math.round(runs)), MAX_MC_RUNS);
+  return Array.from({ length: n }, (_, r) => monteCarloRun(config, r, key, interventions));
 }

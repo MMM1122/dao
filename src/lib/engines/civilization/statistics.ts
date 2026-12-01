@@ -164,3 +164,55 @@ export function weightedGini(x: readonly number[], p: readonly number[]): number
   for (let i = 0; i < x.length; i++) for (let j = 0; j < x.length; j++) s += w[i] * w[j] * Math.abs(x[i] - x[j]);
   return s / (2 * mu);
 }
+
+/* ───────── Change-point detection (P1) ───────── */
+export interface ChangePointResult {
+  changes: number[]; // index of the first point of each new segment (sorted)
+  segments: { start: number; end: number; mean: number }[]; // end exclusive
+  sigma: number; // robust noise scale used for the penalty
+  penalty: number;
+}
+
+/**
+ * Binary segmentation for shifts in the MEAN (Gaussian squared-error cost).
+ * A split of segment [a, b) at k is accepted when the reduction in cost
+ *   C(a,b) − C(a,k) − C(k,b)  >  β · σ̂² · ln n
+ * σ̂ = median|x_{t+1} − x_t| / (0.6745·√2)  (robust to the shifts themselves).
+ * Each segment must contain ≥ minSize points. Descriptive only: no p-values;
+ * assumes ordered observations, not equal spacing; trends appear as several small shifts.
+ */
+export function changePoints(xs: readonly number[], opts: { minSize?: number; beta?: number; maxChanges?: number } = {}): ChangePointResult {
+  const n = xs.length;
+  const minSize = Math.max(2, Math.round(opts.minSize ?? 5));
+  const beta = opts.beta ?? 2;
+  const maxChanges = opts.maxChanges ?? 10;
+  const S1 = new Float64Array(n + 1), S2 = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) { S1[i + 1] = S1[i] + xs[i]; S2[i + 1] = S2[i] + xs[i] * xs[i]; }
+  const cost = (a: number, b: number) => { const m = b - a; if (m <= 0) return 0; const s = S1[b] - S1[a]; return S2[b] - S2[a] - (s * s) / m; };
+  const diffs = xs.slice(1).map((x, i) => Math.abs(x - xs[i])).sort((p, q) => p - q);
+  const med = diffs.length ? quantileSorted(diffs, 50) : 0;
+  let sigma = med / (0.6745 * Math.SQRT2);
+  if (!(sigma > 0)) { const d = describe(xs); sigma = d.sd && d.sd > 0 ? d.sd : 1e-12; }
+  const penalty = beta * sigma * sigma * Math.log(Math.max(n, 2));
+  const changes: number[] = [];
+  const queue: [number, number][] = [[0, n]];
+  while (queue.length && changes.length < maxChanges) {
+    let best = { gain: 0, k: -1, seg: -1 };
+    queue.forEach(([a, b], qi) => {
+      if (b - a < 2 * minSize) return;
+      const whole = cost(a, b);
+      for (let k = a + minSize; k <= b - minSize; k++) {
+        const g = whole - cost(a, k) - cost(k, b);
+        if (g > best.gain) best = { gain: g, k, seg: qi };
+      }
+    });
+    if (best.k < 0 || best.gain <= penalty) break;
+    const [a, b] = queue.splice(best.seg, 1)[0];
+    changes.push(best.k);
+    queue.push([a, best.k], [best.k, b]);
+  }
+  changes.sort((p, q) => p - q);
+  const bounds = [0, ...changes, n];
+  const segments = bounds.slice(1).map((end, i) => ({ start: bounds[i], end, mean: (S1[end] - S1[bounds[i]]) / Math.max(1, end - bounds[i]) }));
+  return { changes, segments, sigma, penalty };
+}

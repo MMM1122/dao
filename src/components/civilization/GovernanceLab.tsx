@@ -8,7 +8,7 @@ import { SaveToNotebook } from "@/components/layout/LabShell";
 import { useCiv } from "@/stores/civilization";
 import { simulate, cloneConfig } from "@/lib/engines/civilization/dynamics";
 import { normalizeStakeholders } from "@/lib/engines/civilization/power";
-import { decisionWeights, agendaFilter, allocate, pluralityVote, consensusOptions, OBJECTIVES, OBJECTIVE_LABELS, WEIGHT_TEMPLATES, weightedScore, paretoFront, weightSensitivity, type ObjectiveWeights } from "@/lib/engines/civilization/governance";
+import { decisionWeights, agendaFilter, allocate, nashBargain, pluralityVote, consensusOptions, OBJECTIVES, OBJECTIVE_LABELS, WEIGHT_TEMPLATES, weightedScore, paretoFront, weightSensitivity, type ObjectiveWeights } from "@/lib/engines/civilization/governance";
 import { objectives, stakeholderUtility, OBJECTIVE_DEFINITIONS } from "@/lib/engines/civilization/evaluation";
 import { mulberry32 } from "@/lib/engines/civilization/random";
 import { MECHANISMS, MECHANISM_LABELS, POLICY_KEYS, POLICY_LABELS, STATE_KEYS, STATE_LABELS, type StateKey, type HybridWeights } from "@/lib/engines/civilization/types";
@@ -34,6 +34,7 @@ export function GovernanceLab() {
   const alloc = allocate(N.prefs, weights, ag.available, budget0, cons, N.pop);
   const vote = pluralityVote(N.prefs, weights, ag.available);
   const consensus = consensusOptions(N.prefs, ag.available, theta);
+  const nb = nashBargain(N.prefs, weights, ag.available);
 
   // Same society, same resources, same technology, different decision rules
   const runs = useMemo(() => MECHANISMS.map((m) => { const c = cloneConfig(config); c.governance.mechanism = m; return simulate(c); }), [config]);
@@ -58,6 +59,8 @@ export function GovernanceLab() {
           <Panel kicker="MECHANISM" title={t("决策机制（写入集成模拟）", "Decision mechanism (feeds the integrated simulation)")}>
             <div className="space-y-3 p-3">
               <Select label={t("机制", "Mechanism")} value={g.mechanism} onChange={(v) => setG({ mechanism: v })} options={MECHANISMS.map((m) => ({ value: m, label: p(MECHANISM_LABELS[m]) }))} testId="gov-mechanism" />
+              <Select label={t("程序", "Procedure")} value={g.procedure} onChange={(v) => setG({ procedure: v })} testId="gov-procedure" options={[{ value: "allocation", label: t("加权预算分配", "Weighted budget allocation") }, { value: "bargaining", label: t("协商：Nash 议价", "Negotiation: Nash bargaining") }]} />
+              {g.procedure === "bargaining" && g.constraintsEnabled && <Note kind="error">{t("议价程序不支持份额上下限：集成模拟会报错并停止，而不是忽略约束。", "The bargaining procedure does not support min/max shares: the integrated simulation stops with an error rather than ignoring them.")}</Note>}
               {g.mechanism === "equal" && <Note>{t("群体等权 ≠ 个体等权：一个占 2% 人口的群体与占 75% 的群体权重相同。", "Equal group weight ≠ equal individual representation: a group with 2% of the population weighs the same as one with 75%.")}</Note>}
               {g.mechanism === "hybrid" && (Object.keys(g.hybrid) as (keyof HybridWeights)[]).map((k) => (
                 <Slider key={k} label={{ population: t("人口", "Population"), expertise: t("专业知识", "Expertise"), authority: t("制度权威", "Institutional authority"), resources: t("经济资源", "Economic resources"), participation: t("公共参与", "Public participation") }[k]} value={g.hybrid[k]} min={0} max={3} step={0.1} onChange={(v) => setG({ hybrid: { ...g.hybrid, [k]: v } })} />
@@ -85,7 +88,7 @@ export function GovernanceLab() {
               <p><span className="text-ink">{t("多数票（离散选择）：", "Plurality vote (discrete choice): ")}</span>{t("每个群体把全部权重投给最偏好的可选项 → ", "each group puts its full weight on its top available option → ")}<span className="font-mono text-lemon" data-testid="gov-vote">{vote.winner >= 0 ? p(POLICY_LABELS[POLICY_KEYS[vote.winner]]) : "—"}</span></p>
               <Slider label={t("共识阈值 θ（每个群体对该项的评价 ≥ θ × 自身最高）", "Consensus threshold θ (every group rates it ≥ θ × its own maximum)")} value={theta} min={0} max={1} onChange={setTheta} />
               <p>{t("共识可行项：", "Consensus-feasible options: ")}<span className="font-mono text-ink">{consensus.length ? consensus.map((k) => p(POLICY_LABELS[POLICY_KEYS[k]])).join(", ") : t("无", "none")}</span></p>
-              <p>{t("协商（讨价还价）未实现，列为 P2。", "Negotiation (bargaining) is not implemented; listed as P2.")}</p>
+              <p><span className="text-ink">{t("协商（Nash 议价）：", "Negotiation (Nash bargaining): ")}</span>{t("见右侧面板；可在上方“程序”中设为集成模拟的决策程序。", "see the panel on the right; select it under 'Procedure' to use it in the integrated simulation.")}</p>
             </div>
           </Panel>
         </div>
@@ -100,6 +103,20 @@ export function GovernanceLab() {
               {alloc.ok ? (
                 <p className="text-xs text-ink2">{t("预算 B = 税率 × 初始产出 = ", "Budget B = tax rate × initial output = ")}<span className="font-mono text-ink">{budget0.toFixed(4)}</span>; Σ = <span className="font-mono text-ink" data-testid="gov-sum">{alloc.amounts.reduce((a, b) => a + b, 0).toFixed(4)}</span>. {t("被议程排除的偏好（按人口加权）：", "Preferences excluded by the agenda (population-weighted): ")}<span className="font-mono text-lemon">{pct(alloc.unrepresented)}</span></p>
               ) : <Note kind="error"><span data-testid="gov-error">{alloc.error}</span> — {t("预算不会被悄悄改变；请调整约束。", "the budget is not silently changed; adjust the constraints.")}</Note>}
+            </div>
+          </Panel>
+
+          <Panel kicker="NEGOTIATION" title={t("协商：非对称 Nash 议价（t = 0）", "Negotiation: asymmetric Nash bargaining (t = 0)")}>
+            <div className="space-y-3 p-3">
+              <p className="font-mono text-[11px] text-ink2">max Σ_i w_i · ln(u_i(s) − d_i),  u_i(s) = Σ_k a_i,k s_k,  a_i = p_i / max p_i,  d_i = min_k a_i,k</p>
+              {nb.ok ? (
+                <>
+                  <Table testId="gov-bargain" dense head={[t("群体", "Group"), t("议价能力 w", "Bargaining power w"), t("威胁点 d", "Threat point d"), t("议价效用 u", "Bargained utility u"), t("增益 u − d", "Gain u − d"), t("加权分配下的效用", "Utility under weighted allocation")]}
+                    rows={sh.map((_, i) => [name(i), pct(weights[i]), f2(nb.threat[i], 3), f2(nb.utilities[i], 3), nb.excluded.includes(i) ? t("无差异（排除）", "indifferent (excluded)") : f2(nb.gains[i], 3), alloc.ok ? f2(N.prefs[i].reduce((a, v, k) => a + (v / Math.max(...N.prefs[i])) * alloc.shares[k], 0), 3) : "—"])} />
+                  <Table dense head={[t("类目", "Category"), t("加权分配", "Weighted allocation"), t("Nash 议价", "Nash bargaining")]} rows={POLICY_KEYS.map((k, i) => [p(POLICY_LABELS[k]), alloc.ok ? pct(alloc.shares[i]) : "—", pct(nb.shares[i])])} />
+                  <p className="text-[11px] text-ink2">{t(`指数梯度法 ${nb.iterations} 次迭代，KKT 间隙 ${nb.kktGap.toExponential(1)}。威胁点 = 若全部预算流向该群体最不偏好的可选项时的效用。加权分配是“平均偏好”；议价最大化加权的增益乘积，更照顾各方都高于威胁点。两者都不代表真实谈判。`, `Exponentiated gradient: ${nb.iterations} iterations, KKT gap ${nb.kktGap.toExponential(1)}. Threat point = utility if the whole budget went to the group's least-preferred available option. Weighted allocation averages preferences; bargaining maximizes the weighted product of gains, keeping every party above its threat point. Neither represents real negotiations.`)}</p>
+                </>
+              ) : <Note kind="error">{nb.error}</Note>}
             </div>
           </Panel>
 

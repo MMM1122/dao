@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Button, Panel, Slider, Select, Segmented, Empty, Flash, useFlash, Mono } from "@/components/ui";
 import { TimeSeries } from "@/components/charts";
 import { SaveToNotebook } from "@/components/layout/LabShell";
-import { useCiv, useTrajectory } from "@/stores/civilization";
+import { useCiv, useTrajectory, normalizeConfig } from "@/stores/civilization";
 import { SCENARIOS, PIPELINE, MAX_STEPS, type Trajectory, type SimConfig } from "@/lib/engines/civilization/dynamics";
 import { runBranches } from "@/lib/engines/civilization/counterfactual";
 import { STATE_KEYS, STATE_LABELS, ENV_KEYS, ENV_LABELS, ENV_RANGES, POLICY_KEYS, POLICY_LABELS, MECHANISMS, MECHANISM_LABELS, POWER_DIMS, type StateKey } from "@/lib/engines/civilization/types";
@@ -27,11 +27,6 @@ export function trajectoryRows(tr: Trajectory) {
       data_type: "synthetic simulation output (not an observation)",
     };
   });
-}
-
-function isConfig(x: unknown): x is SimConfig {
-  const c = x as SimConfig;
-  return !!c && typeof c === "object" && typeof c.seed === "number" && !!c.initial && !!c.env && Array.isArray(c.stakeholders) && !!c.governance && !!c.ai && !!c.distribution && !!c.powerWeights && !!c.feedback;
 }
 
 export function Dashboard() {
@@ -75,6 +70,7 @@ export function Dashboard() {
         <Select label={t("情景", "Scenario")} value={scenarioId.replace("*", "")} onChange={(v) => applyScenario(v)} testId="civ-scenario"
           options={SCENARIOS.map((s) => ({ value: s.id, label: t(s.zh, s.en) }))} />
         {scenarioId.endsWith("*") && <span className="self-center font-mono text-[10px] text-gold">{t("已修改", "modified")}</span>}
+        <span className="self-center text-[10px] text-ink2" title={t("配置（虚构、非个人数据）保存在本浏览器；导入的 CSV 不保存。重置会清除保存的配置。", "The configuration (fictional, non-personal) is saved in this browser; imported CSV files are not. Reset clears the saved configuration.")}>{t("● 已保存在本浏览器", "● saved in this browser")}</span>
         <NumberInput label={t("种子", "Seed")} value={config.seed} onChange={(v) => setConfig((c) => ({ ...c, seed: Math.round(v) >>> 0 }))} testId="civ-seed" />
         <NumberInput label={t("步数", "Steps")} value={config.steps} min={20} max={MAX_STEPS} onChange={(v) => setConfig((c) => ({ ...c, steps: Math.round(v) }))} testId="civ-steps" />
         <div className="flex gap-1">
@@ -92,7 +88,7 @@ export function Dashboard() {
             onChange={async (e) => {
               const f = e.target.files?.[0]; e.target.value = "";
               if (!f) return;
-              try { const j = JSON.parse(await f.text()); if (!isConfig(j)) throw new Error("shape"); replaceConfig(j); flash(t("已导入", "Imported")); }
+              try { const j = normalizeConfig(JSON.parse(await f.text())); if (!j) throw new Error("shape"); replaceConfig(j); flash(t("已导入", "Imported")); }
               catch { flash(t("文件不是有效的配置", "Not a valid configuration file")); }
             }} />
         </div>

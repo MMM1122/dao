@@ -1,5 +1,6 @@
 "use client";
 
+import { useCiv } from "@/stores/civilization";
 import { useEffect } from "react";
 import { useSettings } from "@/stores/settings";
 import { useNotebook } from "@/stores/notebook";
@@ -14,6 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     void useSettings.persist.rehydrate();
     void useNotebook.persist.rehydrate();
     void useCognition.persist.rehydrate();
+    void useCiv.persist.rehydrate();
   }, []);
 
   useEffect(() => {
